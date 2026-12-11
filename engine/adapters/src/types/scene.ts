@@ -1,5 +1,4 @@
 import type { ProjectId, SceneId } from "./ids.js";
-import type { EntityComponent } from "./entity.js";
 export type { EntityComponent } from "./entity.js";
 import type { Vector3, Quaternion } from "./entity.js";
 
