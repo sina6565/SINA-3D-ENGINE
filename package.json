@@ -1,13 +1,28 @@
 {
-  "name": "@sina-ai/3d-engine",
+  "name": "sina-3d-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "Engine-neutral 3D orchestration and MCP control plane for SINA AI STUDIO",
   "type": "module",
+  "exports": "./.build/src/index.js",
+  "types": "./.build/src/index.d.ts",
+  "workspaces": [
+    "packages/contracts",
+    "packages/kernel",
+    "packages/orchestrator",
+    "packages/adapters/memory"
+  ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "build": "tsc -b",
+    "test": "npm run build && node --test .build/tests/*.test.js",
+    "example": "npm run build && node .build/examples/basic-workflow.js"
+  },
+  "dependencies": {
+    "@sina/adapter-memory": "workspace:*",
+    "@sina/contracts": "workspace:*",
+    "@sina/orchestrator": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "@types/node": "^22.15.30",
+    "typescript": "^5.8.3"
   }
 }
