@@ -1,6 +1,6 @@
 import type { Result } from "./types/result.js";
 import type { CallOptions } from "./types/call-options.js";
-import type { ProjectId, SceneId, EntityId, AssetId, RunId, BuildId } from "./types/ids.js";
+import type { ProjectId, SceneId, EntityId, AssetId } from "./types/ids.js";
 import type {
   CreateProjectInput, OpenProjectInput, SaveProjectInput, CloseProjectInput,
   ProjectHandle, ProjectSummary,
