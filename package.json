@@ -1,0 +1,13 @@
+{
+  "name": "@sina-ai/3d-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Engine-neutral 3D orchestration and MCP control plane for SINA AI STUDIO",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
