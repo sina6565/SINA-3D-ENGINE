@@ -1,0 +1,5 @@
+packages:
+  - "packages/contracts"
+  - "packages/kernel"
+  - "packages/orchestrator"
+  - "packages/adapters/memory"
