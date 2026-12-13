@@ -17,9 +17,9 @@
     "example": "npm run build && node .build/examples/basic-workflow.js"
   },
   "dependencies": {
-    "@sina/adapter-memory": "workspace:*",
-    "@sina/contracts": "workspace:*",
-    "@sina/orchestrator": "workspace:*"
+    "@sina/adapter-memory": "*",
+    "@sina/contracts": "*",
+    "@sina/orchestrator": "*"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
