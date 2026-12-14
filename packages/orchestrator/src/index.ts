@@ -424,3 +424,5 @@ function isSnapshotShape(value: unknown): value is ProjectSnapshot {
 function validationError(message: string): EngineError {
   return { code: "VALIDATION_ERROR", message };
 }
+export { SqliteTaskStateStore } from "./task-state-store.js";
+export type { StoredTask, TaskLease, TaskStatus } from "./task-state-store.js";
