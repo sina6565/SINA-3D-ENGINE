@@ -80,7 +80,7 @@ function serializeCanonical(value: unknown, ancestors: WeakSet<object>): string 
         (key) =>
           typeof key === "symbol" ||
           (key !== "length" &&
-            (!/^(0|[1-9]\\d*)$/.test(key) ||
+            (!/^(0|[1-9]\d*)$/.test(key) ||
               Number(key) >= value.length))
       )
     ) {
