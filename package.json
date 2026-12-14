@@ -14,7 +14,8 @@
   "scripts": {
     "build": "tsc -b",
     "test": "npm run build && node --test .build/tests/*.test.js",
-    "example": "npm run build && node .build/examples/basic-workflow.js"
+    "example": "npm run build && node .build/examples/basic-workflow.js",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@sina/adapter-memory": "*",
