@@ -7,8 +7,9 @@ import type { Result } from "@sina/contracts";
 import { SqliteTaskStateStore } from "@sina/orchestrator";
 
 function valueOf<T>(result: Result<T>): T {
-  assert.equal(result.ok, true);
-  if (!result.ok) throw new Error(result.error.message);
+  if (!result.ok) {
+    assert.fail(result.error.message);
+  }
   return result.value;
 }
 
