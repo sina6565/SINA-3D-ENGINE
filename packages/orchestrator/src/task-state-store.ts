@@ -144,17 +144,17 @@ export class SqliteTaskStateStore {
           return failure("INTEGRITY_ERROR", "Task fencing or attempt counter exceeded safe integer range.", { taskId });
         }
 
+        const payload = parseJson(row.payload_json);
+        if (payload === undefined) {
+          return failure("INTEGRITY_ERROR", "Stored task payload is not valid JSON.", { taskId });
+        }
+
         this.database
           .prepare(
             "UPDATE sina_tasks SET status = 'running', attempts = ?, fencing_token = ?, " +
               "lease_owner = ?, lease_expires_at = ?, updated_at = ? WHERE task_id = ?"
           )
           .run(attempts, fencingToken, workerId, leaseExpiresAt, now, taskId);
-
-        const payload = parseJson(row.payload_json);
-        if (payload === undefined) {
-          return failure("INTEGRITY_ERROR", "Stored task payload is not valid JSON.", { taskId });
-        }
         return success({ taskId, workerId, fencingToken, leaseExpiresAt, payload });
       });
     } catch (error) {
