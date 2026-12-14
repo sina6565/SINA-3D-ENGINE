@@ -7,6 +7,13 @@ import {
 } from "@sina/kernel";
 import type { Result } from "@sina/contracts";
 
+test("canonicalJSON sorts object keys and serializes dense arrays", () => {
+  assert.equal(
+    canonicalJSON({ z: [1, "two", null], a: { y: true, x: 2 } }),
+    '{"a":{"x":2,"y":true},"z":[1,"two",null]}'
+  );
+});
+
 test("canonicalJSON rejects NaN", () => {
   assert.throws(() => canonicalJSON(Number.NaN), /NaN and Infinity/);
 });
