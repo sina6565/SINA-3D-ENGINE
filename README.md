@@ -55,7 +55,7 @@ The repository now also includes a runnable TypeScript engine foundation. This i
 
 ### Setup and example
 
-Requires Node.js 20 or newer and pnpm.
+Requires Node.js 22 or newer and npm.
 
 ```sh
 pnpm install
@@ -79,9 +79,11 @@ Projects include settings, renderer and target platform. Scenes include settings
 - `packages/adapters/memory`: in-memory project, scene and entity storage, snapshot save/load, inspection and project validation.
 - `src/index.ts`: public engine initialization and API; adapters remain behind the Orchestrator.
 
-The memory adapter is actual in-memory storage, not a rendering engine. `runProject` validates the project graph and returns a structured result with `backend: "in-memory"` and `rendered: false`. Snapshots are portable JSON data; no filesystem/database persistence is supplied. Idempotency results are retained only for the life of the Orchestrator and are not crash-durable, so exactly-once execution across restarts is not claimed. The memory adapter reports `supports.persistentIdempotency: false`. There is no recovery API, atomic task claiming, task-store fencing, outbox, or pending-ack recovery. `bumpOperationSequence` is only a process-local sequence helper, not crash-safe fencing.
+The memory adapter is actual in-memory storage, not a rendering engine. `runProject` validates the project graph and returns a structured result with `backend: "in-memory"` and `rendered: false`. Snapshots are portable JSON data; no filesystem/database persistence is supplied. Idempotency results are retained only for the life of the Orchestrator and are not crash-durable, so exactly-once execution across restarts is not claimed. The memory adapter reports `supports.persistentIdempotency: false`. The SQLite-backed `SqliteTaskStateStore` now persists task payloads, status, attempts, lease owner/expiry, and monotonically increasing fencing tokens. It supports atomic claim, renew, release, and completion operations. It is not yet integrated with the Orchestrator's in-process idempotency cache, so the memory adapter still reports `supports.persistentIdempotency: false`. There is no outbox, transactional acknowledgement, pending-ack recovery, or Orchestrator `recover()` yet. `bumpOperationSequence` remains a separate process-local helper; it is not the durable task-store fencing counter.
 
 Godot 4 rendering/runtime integration, MCP, agent/model providers, REST/WebSocket services, durable persistence, assets, screenshots, and build/export remain planned and are not implemented. **This is Phase 1. Godot integration does not exist yet.**
+
+The SQLite task-state implementation is in `packages/orchestrator/src/task-state-store.ts` and is exported from `@sina/orchestrator` as `SqliteTaskStateStore`. It uses Node's built-in `node:sqlite`; no external database service is required. Its four tests cover database reopen persistence, lease renewal/release/completion, expired-lease fencing, active duplicate claims, and invalid lease bounds. This does not yet provide an outbox or end-to-end crash recovery.
 
 See [SCOPE.md](SCOPE.md) for the exact tested capabilities, limitations, and Phase 2 sequence.
 
@@ -100,3 +102,15 @@ Current verification was run with Node `v26.13.0`, npm `11.20.0`, and pnpm `12.2
 | `pnpm build` | 0 | `$ tsc -b` |
 | `pnpm test` | 0 | 18 tests; 18 passed, 0 failed, 0 skipped |
 | `pnpm example` | 0 | Printed a project ID, inspected the `Main` scene and `Player` entity, and returned `backend: "in-memory"`, `rendered: false`, `validated: true` |
+### Latest CI verification — Phase 2 task-state milestone
+
+GitHub Actions CI run #18 verified commit `bb77b1958bfa9327a0144738fed6764ef9fcc902` on Node `v22.23.5` / npm `10.9.9`:
+
+| Command | Result |
+| --- | --- |
+| `npm install` | Passed; 0 vulnerabilities reported |
+| `npm run typecheck` | Passed (`tsc -b`) |
+| `npm test` | 23 passed, 0 failed, 0 skipped |
+| `npm run example` | Passed; runtime explicitly reported `backend: "in-memory"`, `rendered: false`, `validated: true` |
+
+The CI workflow runs these checks on pushes to feature branches and pull requests to `main`.
