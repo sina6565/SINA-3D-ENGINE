@@ -13,8 +13,10 @@
 - Canonicalize supported JSON values and reject NaN, Infinity, invalid Date, sparse arrays, getters, symbol keys, circular references, and an own `__proto__` key. Covered by the eight tests named `canonicalJSON ...` in `tests/kernel.test.ts`.
 - Replay a Result using shallow-copy semantics, preserving result payload/error references and prior metadata while marking replay metadata. Covered by the three tests named `replayResult ...` in `tests/kernel.test.ts`.
 - Advance process-local operation sequences and reject stale fencing tokens. Covered by the two tests named `bumpOperationSequence ...` in `tests/kernel.test.ts`.
+- Persist task payloads, task status, attempts, lease ownership, lease expiry, and fencing tokens in SQLite. Reopen the database without losing task/lease state. Covered by `SQLite task state persists payload, lease, and completion across reopen`.
+- Claim pending or expired tasks with monotonically increasing persisted fencing tokens; prevent a second active claim, reject stale/expired worker leases, renew/release leases, and complete tasks. Covered by the four tests in `tests/task-state-store.test.ts`.
 
-The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `pnpm example`.
+The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `npm run example`.
 
 ## B. What this codebase cannot do today
 
@@ -23,12 +25,13 @@ The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `pn
 - Provide an MCP server, remote API, AI agent, or model-provider integration.
 - Persist project snapshots to disk or a database; snapshots are returned as data for callers to store.
 - Persist idempotency records across process restarts. The memory adapter explicitly reports this as unsupported.
-- Recover incomplete operations after a crash. There is no `recover()` implementation.
-- Provide task claiming, fencing infrastructure for workers, an outbox, or pending-ack recovery. The sequence utility is a local counter, not a task-state or crash-safety subsystem.
-- Provide durable operation-sequence state; its map is process-local and resets on restart.
+- Recover incomplete Orchestrator operations after a crash. There is no `recover()` implementation.
+- Integrate the SQLite task store with the Orchestrator's in-process idempotency cache; therefore the engine adapter still reports `persistentIdempotency: false`.
+- Provide an outbox, transactional operation acknowledgement, or pending-ack recovery. Those are the next reliability milestones.
+- Persist the standalone `bumpOperationSequence` utility; its map is process-local and resets on restart. Task-store fencing tokens are persisted separately in SQLite.
 - Claim exactly-once execution, production readiness, or the complete architecture contract.
 - Run the separate historical `test:arch` / `@sina/architecture-test` verification: these scripts/packages are not in this workspace. The earlier attempts also could not invoke pnpm because it was not installed at that time. The current workspace verification commands are `pnpm build`, `pnpm test`, and `pnpm example`.
 
 ## C. Phase 2 plan
 
-Phase 2 will develop the kernel utilities and fencing semantics into a durable task-state system: implement and verify `canonicalJSON`, `replayResult`, and `bumpOperationSequence`; add a `TaskStateStore` with claim/renew/release and fencing; add an outbox and crash-safe acknowledgement; and implement restart recovery. Then harden the InMemoryAdapter against the shared contract. Godot adapter design and integration come much later, after these foundations work. No Godot, MCP, or Phase 2 task-state infrastructure is part of the current implementation.
+The kernel utilities `canonicalJSON`, `replayResult`, and `bumpOperationSequence` are implemented and tested. A SQLite-backed `SqliteTaskStateStore` now persists task state and implements claim/renew/release/complete with lease ownership and fencing tokens. Next: add a durable outbox, transactional acknowledgement and pending-ack recovery; then implement Orchestrator restart recovery and crash/concurrency tests; then harden InMemoryAdapter against the shared contract. Godot and MCP remain out of scope until these reliability foundations are complete.
