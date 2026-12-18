@@ -8,9 +8,9 @@ Phase 2 does not implement Godot or MCP. Its purpose is to evolve the execution 
 
 1. **Completed:** stabilize `canonicalJSON`, `replayResult`, and `bumpOperationSequence`; cover the specified edge cases with kernel tests.
 2. **Initial implementation completed:** `SqliteTaskStateStore` persists task state in SQLite and provides claim, renew, release, complete, lease expiry, and monotonically increasing fencing tokens. Tests cover reopen persistence, stale-lease rejection, active-claim exclusion, release/reclaim, and input bounds.
-3. **Next:** add an outbox with durable records and unique identifiers.
-4. Implement transactional operation acknowledgement and recovery of incomplete acknowledgements.
-5. Add Orchestrator `recover()` and crash/restart scenario tests.
+3. **Initial implementation completed:** `SqliteOutboxStore` — durable outbox with unique message IDs, enqueue in the same transaction as fenced task completion, per-task ordering.
+4. **Initial implementation completed:** fenced delivery leases, idempotent acknowledgement, and store-level `recover()` for expired task and delivery leases.
+5. **Next:** wire persistent idempotency and the outbox into the Orchestrator (`Orchestrator.recover()`) and add multi-process crash-injection tests.
 6. Run multi-connection concurrency, duplicate-request, and recovery tests; then harden the InMemoryAdapter against the shared contract.
 
 The task store is a standalone persistence primitive at this milestone. It is not yet wired into the Orchestrator's idempotency cache or execution lifecycle.

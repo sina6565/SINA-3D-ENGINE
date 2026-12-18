@@ -426,3 +426,12 @@ function validationError(message: string): EngineError {
 }
 export { SqliteTaskStateStore } from "./task-state-store.js";
 export type { StoredTask, TaskLease, TaskStatus } from "./task-state-store.js";
+export { SqliteOutboxStore } from "./outbox.js";
+export type {
+  CompletionWithOutbox,
+  OutboxDelivery,
+  OutboxMessage,
+  OutboxMessageInput,
+  OutboxRecoveryReport,
+  OutboxStatus
+} from "./outbox.js";

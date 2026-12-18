@@ -16,6 +16,8 @@
 - Persist task payloads, task status, attempts, lease ownership, lease expiry, and fencing tokens in SQLite. Reopen the database without losing task/lease state. Covered by `SQLite task state persists payload, lease, and completion across reopen`.
 - Claim pending or expired tasks with monotonically increasing persisted fencing tokens; prevent a second active claim, reject stale/expired worker leases, renew/release leases, and complete tasks. Covered by the four tests in `tests/task-state-store.test.ts`.
 
+- Complete a task and enqueue its outbox messages in one SQLite transaction; reject stale leases and duplicate message IDs with no partial writes; deliver with fenced leases in per-task order; acknowledge idempotently; recover expired task and delivery leases after a simulated crash. Covered by the six tests in `tests/outbox.test.ts`.
+
 The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `npm run example`.
 
 ## B. What this codebase cannot do today
@@ -27,7 +29,7 @@ The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `np
 - Persist idempotency records across process restarts. The memory adapter explicitly reports this as unsupported.
 - Recover incomplete Orchestrator operations after a crash. There is no `recover()` implementation.
 - Integrate the SQLite task store with the Orchestrator's in-process idempotency cache; therefore the engine adapter still reports `persistentIdempotency: false`.
-- Provide an outbox, transactional operation acknowledgement, or pending-ack recovery. Those are the next reliability milestones.
+- Wire the outbox into the Orchestrator execution lifecycle (the outbox exists as a store-level primitive only).
 - Persist the standalone `bumpOperationSequence` utility; its map is process-local and resets on restart. Task-store fencing tokens are persisted separately in SQLite.
 - Claim exactly-once execution, production readiness, or the complete architecture contract.
 - Run the separate historical `test:arch` / `@sina/architecture-test` verification: these scripts/packages are not in this workspace. The earlier attempts also could not invoke pnpm because it was not installed at that time. The current workspace verification commands are `pnpm build`, `pnpm test`, and `pnpm example`.
