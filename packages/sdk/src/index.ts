@@ -1,0 +1,160 @@
+/** @sina/engine: unified, engine-independent game API. See docs/adr/ADR-0002-unified-engine-sdk.md */
+
+export type Vec3 = readonly [number, number, number];
+export type Color = readonly [number, number, number];
+
+export const CAPABILITIES = [
+  "scene.entity", "transform", "mesh.primitive", "material.pbr", "light.directional", "light.shadows",
+  "camera.follow", "physics.character", "physics.static", "physics.trigger", "input.action",
+  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "particles", "animation.skeletal",
+] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+
+export type MeshShape = "box" | "sphere" | "capsule" | "plane" | "cylinder";
+
+export type Component =
+  | { kind: "mesh"; shape: MeshShape; size: Vec3; material: { color: Color; metallic?: number; roughness?: number } }
+  | { kind: "light"; type: "directional"; energy: number; shadows: boolean }
+  | { kind: "camera"; follow?: string; offset?: Vec3; fov?: number }
+  | { kind: "character"; speed: number; jump?: number; inputPrefix: string }
+  | { kind: "staticBody" }
+  | { kind: "trigger"; radius: number; onEnter: "collect" | "damage" }
+  | { kind: "enemyChase"; target: string; speed: number }
+  | { kind: "hudLabel"; text: string; bind?: "score" | "health" | "timer" }
+  | { kind: "sfx"; event: "collect" | "hit" | "win" | "lose" }
+  | { kind: "particles"; preset: "sparkle" | "dust" }
+  | { kind: "skeletalAnimation"; clip: string };
+
+export interface EntityDef { id: string; position: Vec3; rotation?: Vec3; scale?: Vec3; components: Component[] }
+export interface InputAction { name: string; keys: string[] }
+export interface Rules { winScore?: number; startHealth?: number }
+export interface SceneDef { name: string; entities: EntityDef[]; actions: InputAction[]; rules: Rules }
+
+export function capabilityOf(c: Component): Capability {
+  switch (c.kind) {
+    case "mesh": return "mesh.primitive";
+    case "light": return "light.directional";
+    case "camera": return "camera.follow";
+    case "character": return "physics.character";
+    case "staticBody": return "physics.static";
+    case "trigger": return c.onEnter === "collect" ? "rules.collect" : "physics.trigger";
+    case "enemyChase": return "rules.enemy.chase";
+    case "hudLabel": return "ui.hud.label";
+    case "sfx": return "audio.sfx";
+    case "particles": return "particles";
+    case "skeletalAnimation": return "animation.skeletal";
+  }
+}
+
+/** Capabilities a scene needs, including implicit ones. */
+export function requiredCapabilities(s: SceneDef): Set<Capability> {
+  const r = new Set<Capability>(["scene.entity", "transform"]);
+  for (const e of s.entities) for (const c of e.components) {
+    r.add(capabilityOf(c));
+    if (c.kind === "mesh") r.add("material.pbr");
+    if (c.kind === "light" && c.shadows) r.add("light.shadows");
+  }
+  if (s.actions.length) r.add("input.action");
+  if (s.rules.winScore !== undefined || s.rules.startHealth !== undefined) r.add("rules.winlose");
+  return r;
+}
+
+export type Support = "native" | "emulated" | "unsupported";
+export interface BackendManifest { backend: "godot" | "unity" | "unreal"; engineVersion: string; support: Record<Capability, { level: Support; note?: string }> }
+
+function manifest(backend: BackendManifest["backend"], engineVersion: string, over: Partial<Record<Capability, { level: Support; note?: string }>>): BackendManifest {
+  const support = {} as BackendManifest["support"];
+  for (const c of CAPABILITIES) support[c] = over[c] ?? { level: "native" };
+  return { backend, engineVersion, support };
+}
+
+export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
+  godot: manifest("godot", "4.8 (min 4.7)", {
+    "camera.follow": { level: "emulated", note: "GDScript script on Camera3D" },
+    "rules.collect": { level: "emulated", note: "Area3D + GDScript game rules" },
+    "rules.enemy.chase": { level: "emulated", note: "GDScript steering" },
+    "rules.winlose": { level: "emulated", note: "GDScript game controller" },
+    "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
+  }),
+  unity: manifest("unity", "6 LTS (C# codegen, not executed)", {
+    "camera.follow": { level: "emulated", note: "MonoBehaviour" },
+    "rules.collect": { level: "emulated", note: "trigger collider + MonoBehaviour" },
+    "rules.enemy.chase": { level: "emulated", note: "MonoBehaviour steering" },
+    "rules.winlose": { level: "emulated", note: "GameManager MonoBehaviour" },
+    "particles": { level: "emulated", note: "ParticleSystem preset" },
+    "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+  }),
+  unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
+    "camera.follow": { level: "emulated", note: "SpringArm + ACharacter" },
+    "rules.collect": { level: "emulated", note: "overlap component in C++" },
+    "rules.enemy.chase": { level: "emulated", note: "C++ tick steering" },
+    "rules.winlose": { level: "emulated", note: "AGameModeBase subclass" },
+    "ui.hud.label": { level: "emulated", note: "AHUD DrawText" },
+    "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
+    "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+  }),
+};
+
+export interface Diagnostic { severity: "error" | "warning"; capability?: Capability; entity?: string; message: string }
+
+/** Structural checks plus honest backend capability check. */
+export function validateScene(s: SceneDef, backend: BackendManifest["backend"]): Diagnostic[] {
+  const d: Diagnostic[] = [];
+  const ids = new Set<string>();
+  for (const e of s.entities) {
+    if (ids.has(e.id)) d.push({ severity: "error", entity: e.id, message: `duplicate entity id ${e.id}` });
+    ids.add(e.id);
+  }
+  for (const e of s.entities) for (const c of e.components) {
+    if (c.kind === "camera" && c.follow && !ids.has(c.follow)) d.push({ severity: "error", entity: e.id, message: `camera follows unknown entity ${c.follow}` });
+    if (c.kind === "enemyChase" && !ids.has(c.target)) d.push({ severity: "error", entity: e.id, message: `enemyChase targets unknown entity ${c.target}` });
+  }
+  const m = MANIFESTS[backend];
+  for (const cap of requiredCapabilities(s)) {
+    const sup = m.support[cap];
+    if (sup.level === "unsupported") d.push({ severity: "error", capability: cap, message: `${backend} does not support ${cap}${sup.note ? ` (${sup.note})` : ""}` });
+    else if (sup.level === "emulated") d.push({ severity: "warning", capability: cap, message: `${cap} is emulated on ${backend}${sup.note ? `: ${sup.note}` : ""}` });
+  }
+  return d;
+}
+
+/** Fluent builder: the only way agents/samples author scenes. */
+export class SceneBuilder {
+  private readonly scene: SceneDef;
+  constructor(name: string) { this.scene = { name, entities: [], actions: [], rules: {} }; }
+  entity(id: string, position: Vec3, components: Component[], extra: { rotation?: Vec3; scale?: Vec3 } = {}): this {
+    this.scene.entities.push({ id, position, components, ...extra });
+    return this;
+  }
+  action(name: string, keys: string[]): this { this.scene.actions.push({ name, keys }); return this; }
+  rules(r: Rules): this { Object.assign(this.scene.rules, r); return this; }
+  build(): SceneDef { return structuredClone(this.scene); }
+}
+
+/** The operation table: single source for the SDK surface and the generated agent tool schema. */
+export const OPERATIONS = [
+  { name: "sina.scene.create", description: "Create an empty scene", props: { name: { type: "string" } }, required: ["name"] },
+  { name: "sina.entity.add", description: "Add an entity with components", props: { id: { type: "string" }, position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 }, components: { type: "array", items: { type: "object" } } }, required: ["id", "position", "components"] },
+  { name: "sina.input.bind", description: "Bind an input action to keys", props: { name: { type: "string" }, keys: { type: "array", items: { type: "string" } } }, required: ["name", "keys"] },
+  { name: "sina.rules.set", description: "Set win score / start health", props: { winScore: { type: "integer" }, startHealth: { type: "integer" } }, required: [] },
+  { name: "sina.scene.validate", description: "Validate scene against a backend capability manifest", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
+  { name: "sina.project.export", description: "Generate an engine project from the scene", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
+] as const;
+
+export function generateToolSchema(): { name: string; description: string; input_schema: object }[] {
+  return OPERATIONS.map((o) => ({
+    name: o.name,
+    description: o.description,
+    input_schema: { type: "object", properties: o.props, required: [...o.required], additionalProperties: false },
+  }));
+}
+
+/** Applies a sina.* tool call to a builder. Unknown tools are rejected. */
+export function applyToolCall(b: SceneBuilder, name: string, args: Record<string, unknown>): void {
+  switch (name) {
+    case "sina.entity.add": b.entity(String(args.id), args.position as Vec3, args.components as Component[]); return;
+    case "sina.input.bind": b.action(String(args.name), args.keys as string[]); return;
+    case "sina.rules.set": b.rules(args as Rules); return;
+    default: throw new Error(`unknown or non-mutating tool: ${name}`);
+  }
+}

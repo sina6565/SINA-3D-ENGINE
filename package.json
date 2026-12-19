@@ -12,7 +12,8 @@
     "packages/adapters/memory",
     "packages/adapters/godot",
     "packages/adapters/engine-export",
-    "packages/authoring"
+    "packages/authoring",
+    "packages/sdk"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -26,7 +27,8 @@
     "@sina/adapter-memory": "*",
     "@sina/contracts": "*",
     "@sina/orchestrator": "*",
-    "@sina/authoring": "*"
+    "@sina/authoring": "*",
+    "@sina/engine": "*"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
