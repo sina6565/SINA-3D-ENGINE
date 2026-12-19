@@ -194,3 +194,8 @@ Verified on real Godot 4.8: autotest passed (8/8 orbs, 0 hits, 1162 frames, ~0.4
 Branch feat/sdk-core off main 3ee5fe9. ADR-0002 written first. New packages/sdk (@sina/engine): typed SceneDef/Component model, SceneBuilder, capability table, honest per-backend manifests (godot/unity/unreal: native/emulated/unsupported), validateScene (structure + capability rejection), generated sina.* tool schema from OPERATIONS, applyToolCall. 6 new tests in tests/sdk.test.ts.
 Verified (SINA_GODOT_BIN=4.8): typecheck pass; npm test 65 tests, 64-65 pass. Flake seen once (1 of 4 runs): arena3d xvfb screenshot test failed, passed on rerun — investigate timing next. example exit 0.
 **Next executable task.** Godot backend: SceneDef -> Godot project (reuse adapter), then rebuild arena3d purely via SDK; fix arena3d screenshot flake; then unity/unreal codegen.
+
+## Cycle 23 — Godot backend for the SDK (2026-12-20)
+
+Branch feat/sdk-godot-backend off main 7c2d5b0. packages/adapters/godot/src/sdk-backend.ts: writeSdkGodotProject(SceneDef) validates against the godot manifest (rejects unsupported with SdkSceneRejected), writes project.godot + scene.json + generic original runtime sina_runtime.gd (character, follow camera, light/shadows, collect triggers, chase enemies, HUD, win/lose, particles, headless autopilot with SINA_AUTOTEST_PASS genre=sdk). sdk: arenaSample() authored only via SceneBuilder; godot manifest audio.sfx now honestly unsupported. 4 new tests (tests/sdk-godot.test.ts), real Godot 4.8 autotest pass and xvfb screenshot (/workspace/work/out/sdk-arena.png).
+**Next executable task.** Unity C# and Unreal C++ codegen from SceneDef; make authoring buildGame use SDK; visual polish.

@@ -285,3 +285,4 @@ export class GodotEngineAdapter extends InMemoryEngineAdapter {
   }
 }
 export * from "./arena3d.js";
+export * from "./sdk-backend.js";

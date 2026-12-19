@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { SceneBuilder, arenaSample } from "@sina/engine";
+import { SdkSceneRejected, detectGodotBinary, runSdkAutotest, writeSdkGodotProject } from "@sina/adapter-godot";
+
+test("sdk scene writes an editor-openable godot project", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-"));
+  const r = await writeSdkGodotProject(arenaSample(), dir);
+  assert.deepEqual(r.files.sort(), ["main.tscn", "project.godot", "scene.json", "sina_runtime.gd"]);
+  assert.equal(JSON.parse(await readFile(join(dir, "scene.json"), "utf8")).name, "SINA SDK Arena");
+  assert.ok(r.diagnostics.every((d) => d.severity === "warning"));
+});
+
+test("godot backend rejects unsupported capabilities honestly", async () => {
+  const s = new SceneBuilder("x").entity("a", [0, 0, 0], [{ kind: "sfx", event: "win" }]).build();
+  await assert.rejects(() => writeSdkGodotProject(s, join(tmpdir(), "sina-sdk-rej")), SdkSceneRejected);
+});
+
+test("SDK-authored arena is winnable on real Godot (skipped without binary)", async (t) => {
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-run-"));
+  await writeSdkGodotProject(arenaSample(), dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout + r.run.stderr);
+  assert.equal(r.stats.collected, r.stats.total);
+});
+
+test("SDK-authored arena gameplay screenshot via xvfb (skipped without binary/xvfb)", async (t) => {
+  const bin = detectGodotBinary();
+  if (!bin) return t.skip("no Godot binary");
+  if (spawnSync("which", ["xvfb-run"]).status !== 0) return t.skip("no xvfb-run");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-shot-"));
+  await writeSdkGodotProject(arenaSample(), dir);
+  const png = process.env.SINA_SDK_SHOT ?? join(dir, "sdk-arena.png");
+  const out = await new Promise<string>((res) => {
+    const c = spawn("xvfb-run", ["-a", "-s", "-screen 0 1280x720x24", bin, "--rendering-driver", "opengl3", "--path", dir, "--", "--sina-autotest"], { env: { ...process.env, SINA_SHOT: png } });
+    let s = "";
+    c.stdout.on("data", (d) => (s += d));
+    c.stderr.on("data", (d) => (s += d));
+    const k = setTimeout(() => c.kill("SIGKILL"), 90_000);
+    c.on("close", () => { clearTimeout(k); res(s); });
+  });
+  assert.match(out, /SINA_SHOT_SAVED 0/, out);
+  assert.ok((await stat(png)).size > 5000);
+});
