@@ -119,3 +119,9 @@ Godot .tscn now exports entity rotation (Euler radians, YXZ order) via `basisRow
 
 Added `EngineTargetDescriptor` + `ENGINE_TARGETS` (godot/unity/unreal) to contracts, with a test. typecheck pass; npm test 41 tests, 0 fail (2 skipped: xvfb missing this run); example exit 0. Push not retried (403 known).
 **Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject).
+
+## Cycle 9 — AI game-creation baseline (2026-12-19)
+
+New package `@sina/authoring`: `GameSpec` (engine-neutral), deterministic `planGameFromPrompt` (offline fallback for a future LLM planner), `validateGameSpec`, `buildGame(adapter, spec)` using only the EngineAdapter contract. 4 new tests (tests/authoring.test.ts).
+Verified: typecheck pass; npm test 45 tests, 42 pass, 0 fail, 3 skipped (xvfb/Godot real-run tests skipped: xvfb missing this run); example exit 0. Push 403 known.
+**Next executable task.** Wire buildGame → GodotEngineAdapter.runProject end-to-end test (needs xvfb reinstall via apt), then an LLM-planner interface hook and Unity/Unreal adapter stubs.

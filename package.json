@@ -10,7 +10,8 @@
     "packages/kernel",
     "packages/orchestrator",
     "packages/adapters/memory",
-    "packages/adapters/godot"
+    "packages/adapters/godot",
+    "packages/authoring"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -22,7 +23,8 @@
     "@sina/adapter-godot": "*",
     "@sina/adapter-memory": "*",
     "@sina/contracts": "*",
-    "@sina/orchestrator": "*"
+    "@sina/orchestrator": "*",
+    "@sina/authoring": "*"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
