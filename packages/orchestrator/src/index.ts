@@ -28,7 +28,32 @@ import type {
   UpdateProjectOperation,
   UpdateSceneOperation
 } from "@sina/contracts";
-import { clone, createId, failure, stableSerialize } from "@sina/kernel";
+import type { JsonValue } from "@sina/contracts";
+import { canonicalJSON, clone, createId, failure, stableSerialize } from "@sina/kernel";
+import type { OutboxRecoveryReport } from "./outbox.js";
+import { SqliteOutboxStore } from "./outbox.js";
+
+/**
+ * Durable execution: idempotency records live in SQLite (one task row per
+ * idempotency key), so a completed operation is replayed - never re-executed -
+ * after a process restart. Completion and an `operation.completed` outbox
+ * message commit in one transaction under a fenced lease.
+ */
+export interface DurableExecutionOptions {
+  store: SqliteOutboxStore;
+  workerId: string;
+  /** Lease length for an in-flight operation; a crashed worker's lease expires after this. */
+  leaseMs: number;
+  /** Injectable clock (tests and crash-injection harness). */
+  now?: () => number;
+}
+
+export interface OrchestratorOptions {
+  durable?: DurableExecutionOptions;
+}
+
+export const OPERATION_COMPLETED_TOPIC = "operation.completed";
+const IDEMPOTENCY_TASK_PREFIX = "idem:";
 
 type CachedExecution = {
   fingerprint: string;
@@ -38,7 +63,42 @@ type CachedExecution = {
 export class Orchestrator {
   private readonly executions = new Map<string, CachedExecution>();
 
-  constructor(private readonly adapter: EngineAdapter) {}
+  private readonly durable: DurableExecutionOptions | undefined;
+
+  constructor(
+    private readonly adapter: EngineAdapter,
+    options: OrchestratorOptions = {}
+  ) {
+    const durable = options.durable;
+    if (durable !== undefined) {
+      if (
+        typeof durable.workerId !== "string" ||
+        durable.workerId.trim().length === 0 ||
+        !Number.isSafeInteger(durable.leaseMs) ||
+        durable.leaseMs <= 0
+      ) {
+        throw new TypeError("Durable execution needs a workerId and a positive integer leaseMs.");
+      }
+    }
+    this.durable = durable;
+  }
+
+  /** True when idempotency records survive a process restart. */
+  get persistentIdempotency(): boolean {
+    return this.durable !== undefined;
+  }
+
+  /**
+   * Crash recovery for durable mode: returns operations whose worker died
+   * (expired lease) to pending so the next execute() with the same key
+   * re-runs them, and releases expired outbox delivery leases. Idempotent.
+   */
+  recover(): Result<OutboxRecoveryReport> {
+    if (this.durable === undefined) {
+      return { ok: true, value: { releasedDeliveries: 0, releasedTasks: 0 } };
+    }
+    return this.durable.store.recover(this.clock());
+  }
 
   execute(
     operation: CreateProjectOperation,
@@ -123,9 +183,103 @@ export class Orchestrator {
       return existing.result.then(clone);
     }
 
-    const result = this.perform(operation);
+    const result =
+      this.durable === undefined
+        ? this.perform(operation)
+        : this.performDurable(this.durable, operation, idempotencyKey);
     this.executions.set(idempotencyKey, { fingerprint, result });
+    if (this.durable !== undefined) {
+      // In durable mode SQLite is the source of truth; the in-process entry only
+      // coalesces concurrent calls and is dropped once settled.
+      void result.finally(() => {
+        if (this.executions.get(idempotencyKey)?.result === result) {
+          this.executions.delete(idempotencyKey);
+        }
+      });
+    }
     return result.then(clone);
+  }
+
+  private clock(): number {
+    return this.durable?.now?.() ?? Date.now();
+  }
+
+  private async performDurable(
+    durable: DurableExecutionOptions,
+    operation: EngineOperation,
+    idempotencyKey: string
+  ): Promise<ExecutionResult<EngineOperationResult>> {
+    const { store, workerId, leaseMs } = durable;
+    const taskId = IDEMPOTENCY_TASK_PREFIX + idempotencyKey;
+    const operationJson = canonicalJSON(operation);
+
+    const created = store.tasks.createTask(taskId, operation as unknown as JsonValue, this.clock());
+    const existing = created.ok ? created : store.tasks.getTask(taskId);
+    if (!existing.ok) {
+      return this.failedExecution(existing.error.message, existing.error);
+    }
+    if (canonicalJSON(existing.value.payload) !== operationJson) {
+      return this.conflict("Idempotency key was already used for a different operation.");
+    }
+    if (existing.value.status === "succeeded") {
+      return replayed(existing.value.result);
+    }
+
+    const lease = store.tasks.claimTask(taskId, workerId, leaseMs, this.clock());
+    if (!lease.ok) {
+      const latest = store.tasks.getTask(taskId);
+      if (latest.ok && latest.value.status === "succeeded") return replayed(latest.value.result);
+      return this.conflict(
+        lease.error.code === "CONFLICT"
+          ? "Operation with this idempotency key is in progress in another worker."
+          : lease.error.message
+      );
+    }
+
+    const execution = await this.perform(operation);
+    execution.trace.push(`durable:attempt:${lease.value.fencingToken}`);
+
+    if (
+      !execution.result.ok &&
+      execution.result.error.code === "INTERNAL_ERROR"
+    ) {
+      // Transient adapter crash: do not freeze it as the key's answer.
+      store.tasks.releaseClaim(lease.value, this.clock());
+      return execution;
+    }
+
+    const committed = store.completeTaskWithOutbox(
+      lease.value,
+      JSON.parse(JSON.stringify(execution)) as JsonValue,
+      [
+        {
+          messageId: `${taskId}:completed`,
+          topic: OPERATION_COMPLETED_TOPIC,
+          payload: {
+            idempotencyKey,
+            operationType: operation.type,
+            executionId: execution.executionId,
+            state: execution.state
+          }
+        }
+      ],
+      this.clock()
+    );
+    if (committed.ok) {
+      execution.trace.push("durable:committed");
+      return execution;
+    }
+    const latest = store.tasks.getTask(taskId);
+    if (latest.ok && latest.value.status === "succeeded") return replayed(latest.value.result);
+    if (committed.error.code !== "CONFLICT") {
+      store.tasks.releaseClaim(lease.value, this.clock());
+      return this.failedExecution(committed.error.message, committed.error);
+    }
+    return this.conflict("Lost the operation lease before the result could be committed.");
+  }
+
+  private conflict(message: string): ExecutionResult<never> {
+    return this.failedExecution(message, { code: "CONFLICT", message });
   }
 
   private async perform(
@@ -220,6 +374,12 @@ export class Orchestrator {
           : { ok: false, error }
     };
   }
+}
+
+function replayed(stored: JsonValue | undefined): ExecutionResult<EngineOperationResult> {
+  const execution = clone(stored) as unknown as ExecutionResult<EngineOperationResult>;
+  execution.trace = [...execution.trace, "durable:replayed"];
+  return execution;
 }
 
 function validateOperation(value: unknown): EngineError | undefined {

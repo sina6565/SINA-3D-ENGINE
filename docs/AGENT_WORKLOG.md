@@ -36,3 +36,36 @@ Findings and outbox design notes: `docs/research/REA-0001-tool-audit-and-outbox.
 **Next executable task.** Persistent idempotency records + `Orchestrator.recover()` wired to
 `SqliteOutboxStore`, with a child-process crash-injection test (kill mid-operation, restart, assert no duplicate
 execution). Then Phase 3: Godot 4 headless adapter.
+
+## Cycle 2 — 2026-12-19 — Phase 2: durable Orchestrator idempotency + multi-process crash tests
+
+**Implemented (original code).**
+- `Orchestrator` takes optional `{ durable: { store: SqliteOutboxStore, workerId, leaseMs, now? } }`.
+  Each idempotency key is a task row `idem:<key>` whose payload is the canonical operation (fingerprint).
+  Flow: create-or-load row → different payload = `CONFLICT` → `succeeded` = replay stored `ExecutionResult`
+  (trace `durable:replayed`) → otherwise claim a fenced lease, run the adapter, and commit result +
+  `operation.completed` outbox message in one transaction (`durable:committed`).
+  A key leased by a live worker returns `CONFLICT`; a transient `INTERNAL_ERROR` releases the lease instead of
+  freezing the failure; a lost lease falls back to the winner's committed result.
+- `Orchestrator.recover()` delegates to `SqliteOutboxStore.recover()` (no-op in memory mode);
+  `persistentIdempotency` getter. `OPERATION_COMPLETED_TOPIC` exported.
+- `tests/fixtures/crash-worker.ts`: child-process worker that fsyncs an effect log before each adapter call and
+  SIGKILLs itself mid-operation or right after commit.
+
+**Tests.** `tests/durable-orchestrator.test.ts` (5 new): reopen replay without re-execution, fingerprint conflict
+across reopen, outbox message per completion, concurrent coalescing, live-lease conflict, option validation, and two
+real multi-process SIGKILL scenarios. Measured guarantee: committed ops execute exactly once; the op in flight at
+the crash is not stolen before lease expiry and runs exactly one more time after `recover()`.
+
+**Build/test (Node 22, local).** `npm run typecheck` pass; `npm test` 34/34 pass; durable suite re-run 5× = 5/5
+each; `npm run example` exit 0. Memory adapter still reports `persistentIdempotency: false` (capability test kept).
+
+**Commit / PR.** Branch `feat/phase-2-outbox` (see git log for SHA). Push still blocked (403, connected account
+safarpour65 has no write access to sina6565/SINA-3D-ENGINE); patches in `/workspace/work/out/`. No PR, not merged.
+
+**Remaining.** In-flight ops are at-least-once at the adapter level; outbox has no dispatcher loop yet;
+`node:sqlite` experimental warning.
+
+**Next executable task.** Phase 3 start: Godot 4 headless adapter research + contract (`packages/adapters/godot`):
+detect a free Godot 4 binary, generate a minimal project from a SINA snapshot, run `--headless` with a timeout,
+capture logs, and screenshot via a rendering run (xvfb/`--rendering-driver opengl3` or Movie Maker mode).

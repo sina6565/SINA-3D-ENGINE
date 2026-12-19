@@ -10,10 +10,10 @@ Phase 2 does not implement Godot or MCP. Its purpose is to evolve the execution 
 2. **Initial implementation completed:** `SqliteTaskStateStore` persists task state in SQLite and provides claim, renew, release, complete, lease expiry, and monotonically increasing fencing tokens. Tests cover reopen persistence, stale-lease rejection, active-claim exclusion, release/reclaim, and input bounds.
 3. **Initial implementation completed:** `SqliteOutboxStore` — durable outbox with unique message IDs, enqueue in the same transaction as fenced task completion, per-task ordering.
 4. **Initial implementation completed:** fenced delivery leases, idempotent acknowledgement, and store-level `recover()` for expired task and delivery leases.
-5. **Next:** wire persistent idempotency and the outbox into the Orchestrator (`Orchestrator.recover()`) and add multi-process crash-injection tests.
+5. **Implemented (cycle 2):** `new Orchestrator(adapter, { durable: { store, workerId, leaseMs } })` keeps idempotency records in SQLite (one task row per key), commits each result together with an `operation.completed` outbox message, replays completed keys after restart, and exposes `Orchestrator.recover()`. Verified by child-process SIGKILL crash-injection tests (`tests/durable-orchestrator.test.ts`).
 6. Run multi-connection concurrency, duplicate-request, and recovery tests; then harden the InMemoryAdapter against the shared contract.
 
-The task store is a standalone persistence primitive at this milestone. It is not yet wired into the Orchestrator's idempotency cache or execution lifecycle.
+Durable mode is opt-in. Guarantee: an operation whose result is committed is never re-executed (exactly-once commit, replay afterwards). An operation in flight when its worker dies is re-executed once its lease expires (at-least-once adapter execution); adapters with external side effects must therefore be idempotent per key. Without `durable`, the Orchestrator keeps the old process-local cache.
 
 ## Existing capability boundary
 
