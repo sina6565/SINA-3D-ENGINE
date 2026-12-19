@@ -151,3 +151,8 @@ Verified: typecheck pass; npm test 49/49, 0 skipped; example exit 0. Commit e1d7
 
 xvfb present; with SINA_GODOT_BIN set: typecheck pass; npm test 50/50, 0 skipped; example exit 0. HEAD 7d0ac99. No new feature this cycle. Push 403 known.
 **Next executable task.** Real-run screenshot with meshes on; GDScript spin/platformer template.
+
+## Cycle 15 — meshes on in real Godot export (2026-12-19)
+
+runProject's exported scene now uses meshes:true so real screenshots show entities. xvfb reinstalled. typecheck pass; npm test 50/50, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** GDScript spin/platformer template with real-run screenshot test.

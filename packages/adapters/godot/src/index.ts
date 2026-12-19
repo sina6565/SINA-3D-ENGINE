@@ -102,7 +102,7 @@ export async function writeGodotProject(snapshot: ProjectSnapshot, dir: string):
   await mkdir(dir, { recursive: true });
   const files = [join(dir, "project.godot"), join(dir, "main.tscn")];
   await writeFile(files[0]!, renderProjectGodot(snapshot));
-  await writeFile(files[1]!, renderSceneTscn(snapshot));
+  await writeFile(files[1]!, renderSceneTscn(snapshot, 0, { meshes: true }));
   return files;
 }
 
