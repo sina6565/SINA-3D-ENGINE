@@ -166,3 +166,8 @@ Added SPIN_SCRIPT and renderSceneTscn `spin` option (attaches res://sina_spin.gd
 
 writeGodotProject(snapshot, dir, {spin:true}) now writes sina_spin.gd and attaches it; real-run screenshot test with spin. typecheck pass; npm test 52/52, 0 skipped; example exit 0. Push 403 known.
 **Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test; wire spin option into authoring buildGame.
+
+## Cycle 18 — adapter spin option (2026-12-19)
+
+GodotEngineAdapter({spin:true}) writes sina_spin.gd in runProject; real-run test. typecheck pass; npm test 53/53, 0 skipped; example exit 0. Commit 05feac0. Push 403 known.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test.
