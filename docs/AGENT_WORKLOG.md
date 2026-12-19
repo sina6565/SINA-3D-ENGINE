@@ -102,3 +102,10 @@ SceneTree script saves viewport PNG after 5 frames) and a light+camera preview r
 Verified: typecheck pass; npm test 38/38; npm run example exit 0.
 Remaining: EngineAdapter.runProject over Godot; rotation/components export. Push still 403.
 **Next executable task.** Implement `EngineAdapter.runProject` backed by Godot (logs + screenshot artifact).
+
+## Cycle 6 — EngineAdapter over Godot (2026-12-19)
+
+Added `GodotEngineAdapter` (extends in-memory adapter; `runProject` writes the Godot project, runs headless, captures a real xvfb screenshot, returns logs/errors). `RuntimeResult` widened (backend "in-memory"|"godot", rendered boolean, optional screenshotPath/logs/errors).
+Verified: typecheck pass; npm test 39/39 (x2, with SINA_GODOT_BIN + xvfb); npm run example exit 0. Commit e6d7633 on feat/phase-3-godot-adapter. Note: xvfb must be re-installed via apt if sandbox lost it.
+Remaining: rotation/components export; AI game generation; Unity/Unreal contracts. Push 403 status checked below.
+**Next executable task.** Export rotation + basic components (mesh/light/camera) to .tscn, then AI game-creation prototype (prompt → snapshot → Godot run).
