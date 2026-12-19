@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Entity, ProjectSnapshot } from "@sina/contracts";
+import type { Entity, ProjectSnapshot, Result, RuntimeResult } from "@sina/contracts";
+import { InMemoryEngineAdapter } from "@sina/adapter-memory";
 
 /** Escape a string for a Godot text-resource (.tscn/.godot) quoted value. */
 export function gdString(value: string): string {
@@ -181,4 +184,50 @@ export function captureScreenshot(projectDir: string, outPng: string, options: G
       resolve({ ok: code === 0 && saved && !timedOut, exitCode: code, timedOut, durationMs: Date.now() - started, stdout, stderr, errors, screenshotPath: outPng, saved });
     });
   }));
+}
+
+export interface GodotEngineAdapterOptions {
+  binary?: string;
+  /** Directory for generated projects and screenshots (default: a fresh temp dir). */
+  workDir?: string;
+  timeoutMs?: number;
+}
+
+/**
+ * EngineAdapter whose runProject really executes the project in Godot 4:
+ * headless validation run, then an xvfb-rendered screenshot. Data model reuses the in-memory adapter.
+ */
+export class GodotEngineAdapter extends InMemoryEngineAdapter {
+  constructor(private readonly godot: GodotEngineAdapterOptions = {}) {
+    super();
+  }
+
+  override async runProject(projectId: string): Promise<Result<RuntimeResult>> {
+    const snap = await this.saveProject(projectId);
+    if (!snap.ok) return snap;
+    const snapshot = snap.value;
+    const base = await super.runProject(projectId);
+    if (!base.ok) return base;
+    const binary = detectGodotBinary(this.godot.binary);
+    if (!binary) return { ok: false, error: { code: "INTERNAL_ERROR", message: "Godot binary not found (set SINA_GODOT_BIN)" } } as Result<RuntimeResult>;
+    if (snapshot.scenes.length === 0) return base;
+    const dir = this.godot.workDir ?? (await mkdtemp(join(tmpdir(), "sina-run-")));
+    await mkdir(dir, { recursive: true });
+    await writeGodotProject(snapshot, dir);
+    const run = await runGodotHeadless(dir, { binary, ...(this.godot.timeoutMs !== undefined ? { timeoutMs: this.godot.timeoutMs } : {}) });
+    const shot = await captureScreenshot(dir, join(dir, "screenshot.png"), { binary, ...(this.godot.timeoutMs !== undefined ? { timeoutMs: this.godot.timeoutMs } : {}) });
+    const errors = [...run.errors, ...shot.errors];
+    if (!run.ok || run.timedOut) {
+      return { ok: false, error: { code: "INTERNAL_ERROR", message: `Godot run failed (exit ${run.exitCode}, timedOut ${run.timedOut}): ${errors.join("; ")}` } } as Result<RuntimeResult>;
+    }
+    return { ok: true, value: {
+      ...base.value,
+      backend: "godot",
+      rendered: shot.saved,
+      message: shot.saved ? "Project ran in Godot 4 headless and a real screenshot was rendered." : "Project ran in Godot 4 headless; screenshot unavailable.",
+      ...(shot.saved ? { screenshotPath: shot.screenshotPath } : {}),
+      logs: run.stdout.split("\n").filter(Boolean).slice(0, 50),
+      errors,
+    } } as Result<RuntimeResult>;
+  }
 }

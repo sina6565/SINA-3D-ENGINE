@@ -130,12 +130,16 @@ export interface SceneInspection {
 
 export interface RuntimeResult {
   projectId: string;
-  backend: "in-memory";
-  rendered: false;
+  backend: "in-memory" | "godot";
+  rendered: boolean;
   validated: true;
   sceneCount: number;
   entityCount: number;
   message: string;
+  /** Present for real-engine backends. */
+  screenshotPath?: string;
+  logs?: string[];
+  errors?: string[];
 }
 
 export type EngineErrorCode =

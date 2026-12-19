@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ProjectSnapshot } from "@sina/contracts";
-import { captureScreenshot, detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
+import { GodotEngineAdapter, captureScreenshot, detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const snapshot: ProjectSnapshot = {
@@ -58,4 +58,20 @@ test("real rendered screenshot via xvfb (skipped without binary or xvfb-run)", a
   const buf = await readFile(png);
   assert.equal(buf.subarray(1, 4).toString(), "PNG");
   assert.ok((await stat(png)).size > 1000);
+});
+
+test("GodotEngineAdapter.runProject runs real Godot and returns a screenshot (skipped without a binary)", async (t) => {
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const { spawnSync } = await import("node:child_process");
+  if (spawnSync("which", ["xvfb-run"]).status !== 0) return t.skip("no xvfb-run");
+  const adapter = new GodotEngineAdapter();
+  const p = await adapter.loadProject(snapshot);
+  assert.equal(p.ok, true);
+  const r = await adapter.runProject("p1");
+  assert.equal(r.ok, true, JSON.stringify(r));
+  if (!r.ok) return;
+  assert.equal(r.value.backend, "godot");
+  assert.equal(r.value.rendered, true);
+  assert.equal(r.value.entityCount, 2);
+  assert.ok((await stat(r.value.screenshotPath!)).size > 500);
 });
