@@ -1,0 +1,178 @@
+# SINA 3D Engine — Agent Engineering Worklog
+
+## Cycle 1 — 2026-12-19 — Phase 2: transactional outbox and recover()
+
+**Starting state.** `main` = `29ae504` (architecture foundation). Work continues on `feat/phase-2-task-state`
+(`81312ca`, SQLite task store with leases/fencing, 23/23 tests passing). One merged PR (#1). No open issues.
+
+**REA analysis.** Verified the real REA repository (`morluto/rea`, MIT, MCP + CLI; native/JS/.NET/web targets;
+native analysis needs Hopper/Ghidra/IDA). No disassembler backend in the sandbox, so no binary analysis was run.
+Findings and outbox design notes: `docs/research/REA-0001-tool-audit-and-outbox.md`.
+
+**Original functionality implemented.**
+- `SqliteOutboxStore` (`packages/orchestrator/src/outbox.ts`):
+  - `completeTaskWithOutbox()` — task completion + outbox enqueue in one SQLite transaction, fenced by the task lease.
+  - Unique `messageId` (primary key), per-task gapless `sequence`, producer fencing token recorded per message.
+  - `claimDeliveries()` — fenced delivery leases, per-task ordering, oldest first.
+  - `acknowledge()` — rejects stale/foreign/expired tokens; idempotent for the same token.
+  - `recover()` — releases expired task leases and expired delivery leases after a crash; idempotent.
+- Bug found and fixed during testing: cross-connection read inside a write transaction saw a stale WAL snapshot.
+
+**Files changed.** `packages/orchestrator/src/outbox.ts` (new), `packages/orchestrator/src/index.ts` (exports),
+`tests/outbox.test.ts` (new, 6 tests), `docs/research/REA-0001-tool-audit-and-outbox.md`, `docs/AGENT_WORKLOG.md`,
+`docs/PHASE2-PLAN.md`, `SCOPE.md`.
+
+**Build and test results (local, Node 22.23.5).** `npm run typecheck` pass; `npm test` 29/29 pass
+(23 existing + 6 new); `npm run example` exit 0; outbox suite re-run 5× with 6/6 each time.
+
+**Commit / PR / merge.** See git history for the commit SHA. Push and PR are pending GitHub write access
+(the connected account does not have push permission on `sina6565/SINA-3D-ENGINE`). Not merged.
+
+**Remaining problems.**
+- Orchestrator idempotency cache is still process-local; the outbox is not yet wired into `Orchestrator.execute`.
+- Concurrency test uses two connections in one process; a multi-process test is still needed.
+- `node:sqlite` is experimental in Node 22 (prints a warning).
+
+**Next executable task.** Persistent idempotency records + `Orchestrator.recover()` wired to
+`SqliteOutboxStore`, with a child-process crash-injection test (kill mid-operation, restart, assert no duplicate
+execution). Then Phase 3: Godot 4 headless adapter.
+
+## Cycle 2 — 2026-12-19 — Phase 2: durable Orchestrator idempotency + multi-process crash tests
+
+**Implemented (original code).**
+- `Orchestrator` takes optional `{ durable: { store: SqliteOutboxStore, workerId, leaseMs, now? } }`.
+  Each idempotency key is a task row `idem:<key>` whose payload is the canonical operation (fingerprint).
+  Flow: create-or-load row → different payload = `CONFLICT` → `succeeded` = replay stored `ExecutionResult`
+  (trace `durable:replayed`) → otherwise claim a fenced lease, run the adapter, and commit result +
+  `operation.completed` outbox message in one transaction (`durable:committed`).
+  A key leased by a live worker returns `CONFLICT`; a transient `INTERNAL_ERROR` releases the lease instead of
+  freezing the failure; a lost lease falls back to the winner's committed result.
+- `Orchestrator.recover()` delegates to `SqliteOutboxStore.recover()` (no-op in memory mode);
+  `persistentIdempotency` getter. `OPERATION_COMPLETED_TOPIC` exported.
+- `tests/fixtures/crash-worker.ts`: child-process worker that fsyncs an effect log before each adapter call and
+  SIGKILLs itself mid-operation or right after commit.
+
+**Tests.** `tests/durable-orchestrator.test.ts` (5 new): reopen replay without re-execution, fingerprint conflict
+across reopen, outbox message per completion, concurrent coalescing, live-lease conflict, option validation, and two
+real multi-process SIGKILL scenarios. Measured guarantee: committed ops execute exactly once; the op in flight at
+the crash is not stolen before lease expiry and runs exactly one more time after `recover()`.
+
+**Build/test (Node 22, local).** `npm run typecheck` pass; `npm test` 34/34 pass; durable suite re-run 5× = 5/5
+each; `npm run example` exit 0. Memory adapter still reports `persistentIdempotency: false` (capability test kept).
+
+**Commit / PR.** Branch `feat/phase-2-outbox` (see git log for SHA). Push still blocked (403, connected account
+safarpour65 has no write access to sina6565/SINA-3D-ENGINE); patches in `/workspace/work/out/`. No PR, not merged.
+
+**Remaining.** In-flight ops are at-least-once at the adapter level; outbox has no dispatcher loop yet;
+`node:sqlite` experimental warning.
+
+**Next executable task.** Phase 3 start: Godot 4 headless adapter research + contract (`packages/adapters/godot`):
+detect a free Godot 4 binary, generate a minimal project from a SINA snapshot, run `--headless` with a timeout,
+capture logs, and screenshot via a rendering run (xvfb/`--rendering-driver opengl3` or Movie Maker mode).
+
+## Cycle 3 — Phase 3 start: Godot 4 headless adapter (2026-12-19)
+
+**Implemented (original code).** New package `packages/adapters/godot` (`@sina/adapter-godot`): `renderSceneTscn`,
+`renderProjectGodot`, `writeGodotProject` (snapshot → `project.godot` + `main.tscn`, gl_compatibility renderer),
+`detectGodotBinary` (explicit → `SINA_GODOT_BIN` → PATH), `runGodotHeadless` (`--headless --path --quit-after N`,
+SIGKILL timeout, stdout/stderr capture, `ERROR:`/`SCRIPT ERROR:` line detection).
+
+**Verified.** Godot 4.3-stable official arm64 binary (free, MIT) downloaded to `/workspace/work/tools/` (not committed);
+real headless run of a generated project exits 0 with no errors. `npm run typecheck` pass; `npm test` 37/37;
+`npm run example` exit 0. Without a binary the real-run test skips.
+
+**Branch / PR.** `feat/phase-3-godot-adapter` stacked on `feat/phase-2-outbox`. Push still 403 (safarpour65 pull-only); patches in `/workspace/work/out/`.
+
+**Remaining.** No screenshot yet (headless uses a dummy renderer; needs xvfb + GL or `--write-movie`, not available here);
+no `EngineAdapter` implementation over Godot yet; rotation/components not exported.
+
+**Next executable task.** Screenshot path (Movie Maker mode `--write-movie out.png --fixed-fps`, test if software GL works
+without display), then implement `EngineAdapter.runProject` backed by Godot.
+
+## Cycle 4 — screenshot probe (2026-12-19)
+
+Probe: Godot 4.3 with `--rendering-driver opengl3 --write-movie` fails in this sandbox (no display server, no xvfb-run).
+No code change. Screenshot needs xvfb/Mesa llvmpipe, unavailable here; next: try apt/pip-installable xvfb or
+implement `EngineAdapter.runProject` over Godot headless (logs only). Push still 403.
+
+## Cycle 5 — real Godot screenshot (2026-12-19)
+
+xvfb-run now available. Added `captureScreenshot` + `CAPTURE_SCRIPT` to `@sina/adapter-godot` (xvfb-run + `--rendering-driver opengl3`,
+SceneTree script saves viewport PNG after 5 frames) and a light+camera preview rig in generated scenes. New test saves a real PNG.
+Verified: typecheck pass; npm test 38/38; npm run example exit 0.
+Remaining: EngineAdapter.runProject over Godot; rotation/components export. Push still 403.
+**Next executable task.** Implement `EngineAdapter.runProject` backed by Godot (logs + screenshot artifact).
+
+## Cycle 6 — EngineAdapter over Godot (2026-12-19)
+
+Added `GodotEngineAdapter` (extends in-memory adapter; `runProject` writes the Godot project, runs headless, captures a real xvfb screenshot, returns logs/errors). `RuntimeResult` widened (backend "in-memory"|"godot", rendered boolean, optional screenshotPath/logs/errors).
+Verified: typecheck pass; npm test 39/39 (x2, with SINA_GODOT_BIN + xvfb); npm run example exit 0. Commit e6d7633 on feat/phase-3-godot-adapter. Note: xvfb must be re-installed via apt if sandbox lost it.
+Remaining: rotation/components export; AI game generation; Unity/Unreal contracts. Push 403 status checked below.
+**Next executable task.** Export rotation + basic components (mesh/light/camera) to .tscn, then AI game-creation prototype (prompt → snapshot → Godot run).
+
+## Cycle 7 — rotation export (2026-12-19)
+
+Godot .tscn now exports entity rotation (Euler radians, YXZ order) via `basisRows`; unit test added. typecheck pass; npm test 40 tests, 0 fail (2 skipped); example exit 0. Push not retried successfully (403 known).
+**Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject), then Unity/Unreal contracts.
+
+## Cycle 8 — engine target contracts (2026-12-19)
+
+Added `EngineTargetDescriptor` + `ENGINE_TARGETS` (godot/unity/unreal) to contracts, with a test. typecheck pass; npm test 41 tests, 0 fail (2 skipped: xvfb missing this run); example exit 0. Push not retried (403 known).
+**Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject).
+
+## Cycle 9 — AI game-creation baseline (2026-12-19)
+
+New package `@sina/authoring`: `GameSpec` (engine-neutral), deterministic `planGameFromPrompt` (offline fallback for a future LLM planner), `validateGameSpec`, `buildGame(adapter, spec)` using only the EngineAdapter contract. 4 new tests (tests/authoring.test.ts).
+Verified: typecheck pass; npm test 45 tests, 42 pass, 0 fail, 3 skipped (xvfb/Godot real-run tests skipped: xvfb missing this run); example exit 0. Push 403 known.
+**Next executable task.** Wire buildGame → GodotEngineAdapter.runProject end-to-end test (needs xvfb reinstall via apt), then an LLM-planner interface hook and Unity/Unreal adapter stubs.
+
+## Cycle 10 — buildGame → Godot end-to-end (2026-12-19)
+
+Added tests/authoring-godot.test.ts: prompt → GameSpec → buildGame → GodotEngineAdapter.runProject → real xvfb screenshot. typecheck pass; npm test 46/46 (0 skipped, Godot+xvfb present); example exit 0. Push 403 known.
+**Next executable task.** LLM-planner interface hook (GamePlanner interface + fallback), then Unity/Unreal adapter stubs.
+
+## Cycle 11 — GamePlanner hook (2026-12-19)
+
+Added `GamePlanner` interface + `planWithFallback` (validates planner output, falls back to deterministic planner). 1 new test. typecheck pass; npm test 47 tests, 44 pass, 0 fail, 3 skipped (xvfb missing this run); example exit 0. Push 403 known.
+**Next executable task.** Unity/Unreal adapter stubs implementing EngineAdapter contract (export-only, no real run), then reinstall xvfb and re-verify screenshot tests.
+
+## Cycle 12 — Unity/Unreal export-only adapters (2026-12-19)
+
+New package @sina/adapter-engine-export: UnityExportAdapter/UnrealExportAdapter (extend in-memory adapter), exportProject -> file bundle (project.json, scene_N.json, README), runProject refuses honestly (no fake run). 2 new tests. xvfb reinstalled.
+Verified: typecheck pass; npm test 49/49, 0 skipped; example exit 0. Commit e1d7c45. Push 403 known; patches in /workspace/work/out/all-from-81312ca/.
+**Next executable task.** Godot: export mesh/light/camera components to .tscn; richer game templates (platformer movement script generated as GDScript) with real-run screenshot test.
+
+## Cycle 13 — Godot visible meshes option (2026-12-19)
+
+`renderSceneTscn(snapshot, idx, {meshes:true})` emits MeshInstance3D + shared BoxMesh so screenshots show entities. 1 new test. typecheck pass; npm test 50 tests, 47 pass, 0 fail, 3 skipped (xvfb missing this run); example exit 0. Push 403 known.
+**Next executable task.** Reinstall xvfb, real-run screenshot with meshes on; GDScript spin/platformer template.
+
+## Cycle 14 — re-verification (2026-12-19)
+
+xvfb present; with SINA_GODOT_BIN set: typecheck pass; npm test 50/50, 0 skipped; example exit 0. HEAD 7d0ac99. No new feature this cycle. Push 403 known.
+**Next executable task.** Real-run screenshot with meshes on; GDScript spin/platformer template.
+
+## Cycle 15 — meshes on in real Godot export (2026-12-19)
+
+runProject's exported scene now uses meshes:true so real screenshots show entities. xvfb reinstalled. typecheck pass; npm test 50/50, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** GDScript spin/platformer template with real-run screenshot test.
+
+## Cycle 16 — GDScript spin template (2026-12-19)
+
+Added SPIN_SCRIPT and renderSceneTscn `spin` option (attaches res://sina_spin.gd to meshes). 1 new test. xvfb reinstalled. typecheck pass; npm test 51/51, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** Write sina_spin.gd in writeGodotProject/runProject when spin is on, then real-run screenshot test; platformer template.
+
+## Cycle 17 — spin script written to project (2026-12-19)
+
+writeGodotProject(snapshot, dir, {spin:true}) now writes sina_spin.gd and attaches it; real-run screenshot test with spin. typecheck pass; npm test 52/52, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test; wire spin option into authoring buildGame.
+
+## Cycle 18 — adapter spin option (2026-12-19)
+
+GodotEngineAdapter({spin:true}) writes sina_spin.gd in runProject; real-run test. typecheck pass; npm test 53/53, 0 skipped; example exit 0. Commit 05feac0. Push 403 known.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test.
+
+## Cycle 19 — re-verification (2026-12-19)
+
+xvfb reinstalled. typecheck pass; npm test 53/53, 0 skipped; example exit 0. HEAD a49691a + this note. Push 403 known.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test.
