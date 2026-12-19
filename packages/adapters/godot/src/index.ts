@@ -41,12 +41,19 @@ function transformLiteral(e: Entity): string {
   return `Transform3D(${[...b, p.x, p.y, p.z].map(num).join(", ")})`;
 }
 
+/** Original GDScript template: rotates a node around Y at a fixed speed (radians/sec). */
+export const SPIN_SCRIPT = `extends Node3D
+@export var speed: float = 1.0
+func _process(delta: float) -> void:
+\trotate_y(speed * delta)
+`;
+
 /** Renders one scene of a snapshot as a Godot 4 .tscn text scene. Original generator. */
-export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0, options: { meshes?: boolean } = {}): string {
+export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0, options: { meshes?: boolean; spin?: boolean } = {}): string {
   const entry = snapshot.scenes[sceneIndex];
   if (!entry) throw new Error(`snapshot has no scene at index ${sceneIndex}`);
   const lines: string[] = options.meshes
-    ? ["[gd_scene load_steps=2 format=3]", "", '[sub_resource type="BoxMesh" id="SinaBox"]', ""]
+    ? ["[gd_scene load_steps=3 format=3]", "", ...(options.spin ? ['[ext_resource type="Script" path="res://sina_spin.gd" id="spin"]', ""] : []), '[sub_resource type="BoxMesh" id="SinaBox"]', ""]
     : ["[gd_scene format=3]", ""];
   lines.push(`[node name=${gdString(nodeName(entry.scene.name))} type="Node3D"]`);
   const used = new Set<string>();
@@ -56,6 +63,7 @@ export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0, optio
     used.add(name);
     lines.push("", `[node name=${gdString(name)} type="${options.meshes ? "MeshInstance3D" : "Node3D"}" parent="."]`);
     if (options.meshes) lines.push('mesh = SubResource("SinaBox")');
+    if (options.meshes && options.spin) lines.push('script = ExtResource("spin")');
     lines.push(`transform = ${transformLiteral(e)}`);
     lines.push(`metadata/sina_entity_id = ${gdString(e.id)}`);
   }

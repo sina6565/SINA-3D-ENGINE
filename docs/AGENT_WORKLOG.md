@@ -156,3 +156,8 @@ xvfb present; with SINA_GODOT_BIN set: typecheck pass; npm test 50/50, 0 skipped
 
 runProject's exported scene now uses meshes:true so real screenshots show entities. xvfb reinstalled. typecheck pass; npm test 50/50, 0 skipped; example exit 0. Push 403 known.
 **Next executable task.** GDScript spin/platformer template with real-run screenshot test.
+
+## Cycle 16 — GDScript spin template (2026-12-19)
+
+Added SPIN_SCRIPT and renderSceneTscn `spin` option (attaches res://sina_spin.gd to meshes). 1 new test. xvfb reinstalled. typecheck pass; npm test 51/51, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** Write sina_spin.gd in writeGodotProject/runProject when spin is on, then real-run screenshot test; platformer template.

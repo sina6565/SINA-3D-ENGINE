@@ -90,3 +90,10 @@ test("renderSceneTscn meshes option emits visible MeshInstance3D boxes", () => {
   assert.equal((withMeshes.match(/type="MeshInstance3D"/g) ?? []).length, 2);
   assert.ok(withMeshes.includes('mesh = SubResource("SinaBox")'));
 });
+
+test("renderSceneTscn spin option attaches the spin GDScript to meshes", () => {
+  const out = renderSceneTscn(snapshot, 0, { meshes: true, spin: true });
+  assert.ok(out.includes('path="res://sina_spin.gd"'));
+  assert.equal((out.match(/script = ExtResource\("spin"\)/g) ?? []).length, 2);
+  assert.ok(!renderSceneTscn(snapshot, 0, { meshes: true }).includes("sina_spin"));
+});
