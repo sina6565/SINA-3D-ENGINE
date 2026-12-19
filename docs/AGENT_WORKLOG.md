@@ -161,3 +161,8 @@ runProject's exported scene now uses meshes:true so real screenshots show entiti
 
 Added SPIN_SCRIPT and renderSceneTscn `spin` option (attaches res://sina_spin.gd to meshes). 1 new test. xvfb reinstalled. typecheck pass; npm test 51/51, 0 skipped; example exit 0. Push 403 known.
 **Next executable task.** Write sina_spin.gd in writeGodotProject/runProject when spin is on, then real-run screenshot test; platformer template.
+
+## Cycle 17 — spin script written to project (2026-12-19)
+
+writeGodotProject(snapshot, dir, {spin:true}) now writes sina_spin.gd and attaches it; real-run screenshot test with spin. typecheck pass; npm test 52/52, 0 skipped; example exit 0. Push 403 known.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test; wire spin option into authoring buildGame.

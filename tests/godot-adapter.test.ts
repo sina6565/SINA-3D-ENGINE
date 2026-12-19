@@ -97,3 +97,17 @@ test("renderSceneTscn spin option attaches the spin GDScript to meshes", () => {
   assert.equal((out.match(/script = ExtResource\("spin"\)/g) ?? []).length, 2);
   assert.ok(!renderSceneTscn(snapshot, 0, { meshes: true }).includes("sina_spin"));
 });
+
+test("spin script is written and the spinning scene renders in real Godot", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  if (spawnSync("which", ["xvfb-run"]).status !== 0) return t.skip("no xvfb-run");
+  const dir = await mkdtemp(join(tmpdir(), "sina-spin-"));
+  const files = await writeGodotProject(snapshot, dir, { spin: true });
+  assert.ok(files.some((f) => f.endsWith("sina_spin.gd")));
+  assert.match(await readFile(join(dir, "main.tscn"), "utf8"), /sina_spin\.gd/);
+  const png = join(dir, "shot.png");
+  const r = await captureScreenshot(dir, png);
+  assert.equal(r.saved, true, r.stdout + r.stderr);
+  assert.ok((await stat(png)).size > 1000);
+});

@@ -106,11 +106,16 @@ export function renderProjectGodot(snapshot: ProjectSnapshot, mainScene = "res:/
 }
 
 /** Writes project.godot + main.tscn into dir; returns written file paths. */
-export async function writeGodotProject(snapshot: ProjectSnapshot, dir: string): Promise<string[]> {
+export async function writeGodotProject(snapshot: ProjectSnapshot, dir: string, options: { spin?: boolean } = {}): Promise<string[]> {
   await mkdir(dir, { recursive: true });
   const files = [join(dir, "project.godot"), join(dir, "main.tscn")];
   await writeFile(files[0]!, renderProjectGodot(snapshot));
-  await writeFile(files[1]!, renderSceneTscn(snapshot, 0, { meshes: true }));
+  await writeFile(files[1]!, renderSceneTscn(snapshot, 0, { meshes: true, spin: options.spin === true }));
+  if (options.spin) {
+    const spinPath = join(dir, "sina_spin.gd");
+    await writeFile(spinPath, SPIN_SCRIPT);
+    files.push(spinPath);
+  }
   return files;
 }
 
