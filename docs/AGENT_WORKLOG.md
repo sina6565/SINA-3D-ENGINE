@@ -135,3 +135,9 @@ Added tests/authoring-godot.test.ts: prompt → GameSpec → buildGame → Godot
 
 Added `GamePlanner` interface + `planWithFallback` (validates planner output, falls back to deterministic planner). 1 new test. typecheck pass; npm test 47 tests, 44 pass, 0 fail, 3 skipped (xvfb missing this run); example exit 0. Push 403 known.
 **Next executable task.** Unity/Unreal adapter stubs implementing EngineAdapter contract (export-only, no real run), then reinstall xvfb and re-verify screenshot tests.
+
+## Cycle 12 — Unity/Unreal export-only adapters (2026-12-19)
+
+New package @sina/adapter-engine-export: UnityExportAdapter/UnrealExportAdapter (extend in-memory adapter), exportProject -> file bundle (project.json, scene_N.json, README), runProject refuses honestly (no fake run). 2 new tests. xvfb reinstalled.
+Verified: typecheck pass; npm test 49/49, 0 skipped; example exit 0. Commit e1d7c45. Push 403 known; patches in /workspace/work/out/all-from-81312ca/.
+**Next executable task.** Godot: export mesh/light/camera components to .tscn; richer game templates (platformer movement script generated as GDScript) with real-run screenshot test.
