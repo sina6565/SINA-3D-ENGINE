@@ -36,8 +36,29 @@ export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0): stri
     lines.push(`transform = ${transformLiteral(e)}`);
     lines.push(`metadata/sina_entity_id = ${gdString(e.id)}`);
   }
+  // Preview rig so a rendered screenshot shows something: light + camera (original defaults).
+  lines.push("", '[node name="SinaLight" type="DirectionalLight3D" parent="."]');
+  lines.push("transform = Transform3D(1, 0, 0, 0, 0.7071, 0.7071, 0, -0.7071, 0.7071, 0, 5, 5)");
+  lines.push("", '[node name="SinaCamera" type="Camera3D" parent="."]');
+  lines.push("transform = Transform3D(1, 0, 0, 0, 0.9397, 0.3420, 0, -0.3420, 0.9397, 0, 4, 10)");
   return lines.join("\n") + "\n";
 }
+
+/** GDScript that waits a few frames, saves the viewport to a PNG path from env SINA_SHOT, and quits. */
+export const CAPTURE_SCRIPT = `extends SceneTree
+func _initialize():
+\tvar scene = load("res://main.tscn").instantiate()
+\troot.add_child(scene)
+var frames = 0
+func _process(_delta):
+\tframes += 1
+\tif frames >= 5:
+\t\tvar img = root.get_texture().get_image()
+\t\tvar err = img.save_png(OS.get_environment("SINA_SHOT"))
+\t\tprint("SINA_SHOT_SAVED ", err)
+\t\tquit(0 if err == OK else 1)
+\treturn false
+`;
 
 export function renderProjectGodot(snapshot: ProjectSnapshot, mainScene = "res://main.tscn"): string {
   return [
@@ -123,4 +144,41 @@ export function runGodotHeadless(projectDir: string, options: GodotRunOptions = 
       resolve({ ok: code === 0 && !timedOut && errors.length === 0, exitCode: code, timedOut, durationMs: Date.now() - started, stdout, stderr, errors });
     });
   });
+}
+
+export interface ScreenshotResult extends GodotRunResult {
+  screenshotPath: string;
+  saved: boolean;
+}
+
+/**
+ * Real rendered screenshot: runs Godot under xvfb-run with the OpenGL compatibility driver.
+ * Requires `xvfb-run`; ALSA warnings are harmless. (Godot --headless cannot render.)
+ */
+export function captureScreenshot(projectDir: string, outPng: string, options: GodotRunOptions & { size?: string } = {}): Promise<ScreenshotResult> {
+  const binary = detectGodotBinary(options.binary);
+  const empty = { ok: false, exitCode: null, timedOut: false, durationMs: 0, stdout: "", stderr: "", screenshotPath: outPng, saved: false };
+  if (!binary) return Promise.resolve({ ...empty, errors: ["Godot binary not found (set SINA_GODOT_BIN or put godot4 on PATH)"] });
+  const scriptPath = join(projectDir, "sina_capture.gd");
+  const started = Date.now();
+  return writeFile(scriptPath, CAPTURE_SCRIPT).then(() => new Promise<ScreenshotResult>((resolve) => {
+    const args = ["-a", "-s", `-screen 0 ${options.size ?? "640x480x24"}`, binary, "--rendering-driver", "opengl3", "--path", projectDir, "-s", "res://sina_capture.gd", ...(options.extraArgs ?? [])];
+    const child = spawn("xvfb-run", args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, SINA_SHOT: outPng } });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
+    child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
+    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, options.timeoutMs ?? 60_000);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ...empty, timedOut, durationMs: Date.now() - started, stdout, stderr, errors: [String(err)] });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const errors = `${stdout}\n${stderr}`.split("\n").filter((l) => /^(SCRIPT ERROR|ERROR):/.test(l.trim()));
+      const saved = existsSync(outPng) && /SINA_SHOT_SAVED 0/.test(stdout);
+      resolve({ ok: code === 0 && saved && !timedOut, exitCode: code, timedOut, durationMs: Date.now() - started, stdout, stderr, errors, screenshotPath: outPng, saved });
+    });
+  }));
 }

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ProjectSnapshot } from "@sina/contracts";
-import { detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
+import { captureScreenshot, detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const snapshot: ProjectSnapshot = {
@@ -44,4 +44,18 @@ test("missing binary yields a structured failure", async () => {
   const r = await runGodotHeadless("/nonexistent", { binary: "/nonexistent/godot" });
   assert.equal(r.ok, false);
   assert.match(r.errors[0] ?? "", /not found/);
+});
+
+test("real rendered screenshot via xvfb (skipped without binary or xvfb-run)", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  if (spawnSync("which", ["xvfb-run"]).status !== 0) return t.skip("no xvfb-run");
+  const dir = await mkdtemp(join(tmpdir(), "sina-shot-"));
+  await writeGodotProject(snapshot, dir);
+  const png = join(dir, "shot.png");
+  const r = await captureScreenshot(dir, png);
+  assert.equal(r.saved, true, r.stdout + r.stderr);
+  const buf = await readFile(png);
+  assert.equal(buf.subarray(1, 4).toString(), "PNG");
+  assert.ok((await stat(png)).size > 1000);
 });

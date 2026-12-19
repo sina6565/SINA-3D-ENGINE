@@ -94,3 +94,11 @@ without display), then implement `EngineAdapter.runProject` backed by Godot.
 Probe: Godot 4.3 with `--rendering-driver opengl3 --write-movie` fails in this sandbox (no display server, no xvfb-run).
 No code change. Screenshot needs xvfb/Mesa llvmpipe, unavailable here; next: try apt/pip-installable xvfb or
 implement `EngineAdapter.runProject` over Godot headless (logs only). Push still 403.
+
+## Cycle 5 — real Godot screenshot (2026-12-19)
+
+xvfb-run now available. Added `captureScreenshot` + `CAPTURE_SCRIPT` to `@sina/adapter-godot` (xvfb-run + `--rendering-driver opengl3`,
+SceneTree script saves viewport PNG after 5 frames) and a light+camera preview rig in generated scenes. New test saves a real PNG.
+Verified: typecheck pass; npm test 38/38; npm run example exit 0.
+Remaining: EngineAdapter.runProject over Godot; rotation/components export. Push still 403.
+**Next executable task.** Implement `EngineAdapter.runProject` backed by Godot (logs + screenshot artifact).
