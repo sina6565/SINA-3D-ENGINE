@@ -109,3 +109,8 @@ Added `GodotEngineAdapter` (extends in-memory adapter; `runProject` writes the G
 Verified: typecheck pass; npm test 39/39 (x2, with SINA_GODOT_BIN + xvfb); npm run example exit 0. Commit e6d7633 on feat/phase-3-godot-adapter. Note: xvfb must be re-installed via apt if sandbox lost it.
 Remaining: rotation/components export; AI game generation; Unity/Unreal contracts. Push 403 status checked below.
 **Next executable task.** Export rotation + basic components (mesh/light/camera) to .tscn, then AI game-creation prototype (prompt → snapshot → Godot run).
+
+## Cycle 7 — rotation export (2026-12-19)
+
+Godot .tscn now exports entity rotation (Euler radians, YXZ order) via `basisRows`; unit test added. typecheck pass; npm test 40 tests, 0 fail (2 skipped); example exit 0. Push not retried successfully (403 known).
+**Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject), then Unity/Unreal contracts.
