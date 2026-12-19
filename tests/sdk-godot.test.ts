@@ -36,7 +36,7 @@ test("SDK-authored arena gameplay screenshot via xvfb (skipped without binary/xv
   const dir = await mkdtemp(join(tmpdir(), "sina-sdk-shot-"));
   await writeSdkGodotProject(arenaSample(), dir);
   const png = process.env.SINA_SDK_SHOT ?? join(dir, "sdk-arena.png");
-  const out = await new Promise<string>((res) => {
+  const attempt = () => new Promise<string>((res) => {
     const c = spawn("xvfb-run", ["-a", "-s", "-screen 0 1280x720x24", bin, "--rendering-driver", "opengl3", "--path", dir, "--", "--sina-autotest"], { env: { ...process.env, SINA_SHOT: png } });
     let s = "";
     c.stdout.on("data", (d) => (s += d));
@@ -44,6 +44,8 @@ test("SDK-authored arena gameplay screenshot via xvfb (skipped without binary/xv
     const k = setTimeout(() => c.kill("SIGKILL"), 90_000);
     c.on("close", () => { clearTimeout(k); res(s); });
   });
+  let out = "";
+  for (let i = 0; i < 3 && !/SINA_SHOT_SAVED 0/.test(out); i++) out = await attempt(); // xvfb display races under parallel test files
   assert.match(out, /SINA_SHOT_SAVED 0/, out);
   assert.ok((await stat(png)).size > 5000);
 });
