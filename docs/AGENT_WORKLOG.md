@@ -114,3 +114,8 @@ Remaining: rotation/components export; AI game generation; Unity/Unreal contract
 
 Godot .tscn now exports entity rotation (Euler radians, YXZ order) via `basisRows`; unit test added. typecheck pass; npm test 40 tests, 0 fail (2 skipped); example exit 0. Push not retried successfully (403 known).
 **Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject), then Unity/Unreal contracts.
+
+## Cycle 8 — engine target contracts (2026-12-19)
+
+Added `EngineTargetDescriptor` + `ENGINE_TARGETS` (godot/unity/unreal) to contracts, with a test. typecheck pass; npm test 41 tests, 0 fail (2 skipped: xvfb missing this run); example exit 0. Push not retried (403 known).
+**Next executable task.** AI game-creation prototype (prompt → snapshot → GodotEngineAdapter.runProject).
