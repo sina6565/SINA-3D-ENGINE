@@ -188,3 +188,9 @@ Verified with SINA_GODOT_BIN=Godot_v4.8-stable_linux.arm64: typecheck pass; npm 
 Branch feat/arena3d-sample off main 5812dde. New packages/adapters/godot/src/arena3d.ts: original GDScript third-person 3D game (player, follow camera, light/shadows, orbs, chasing enemies, HUD EN/FA, win/lose) + writeArena3dProject + runArena3dAutotest (headless autopilot; marker SINA_AUTOTEST_PASS genre=arena3d). Provenance in docs/research/AI_STUDIO-0001.md.
 Verified on real Godot 4.8: autotest passed (8/8 orbs, 0 hits, 1162 frames, ~0.45 s); 1280x720 xvfb gameplay screenshot saved; npm test 59/59, 0 skipped; example exit 0.
 **Next executable task.** Make the visuals better (textured floor, character animation, particles), then more 3D genres (runner3d, platformer) using the same autotest contract; wire arena3d into authoring buildGame via prompt.
+
+## Cycle 22 — unified SDK core + ADR-0002 (2026-12-20)
+
+Branch feat/sdk-core off main 3ee5fe9. ADR-0002 written first. New packages/sdk (@sina/engine): typed SceneDef/Component model, SceneBuilder, capability table, honest per-backend manifests (godot/unity/unreal: native/emulated/unsupported), validateScene (structure + capability rejection), generated sina.* tool schema from OPERATIONS, applyToolCall. 6 new tests in tests/sdk.test.ts.
+Verified (SINA_GODOT_BIN=4.8): typecheck pass; npm test 65 tests, 64-65 pass. Flake seen once (1 of 4 runs): arena3d xvfb screenshot test failed, passed on rerun — investigate timing next. example exit 0.
+**Next executable task.** Godot backend: SceneDef -> Godot project (reuse adapter), then rebuild arena3d purely via SDK; fix arena3d screenshot flake; then unity/unreal codegen.
