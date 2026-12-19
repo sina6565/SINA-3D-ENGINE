@@ -130,3 +130,8 @@ Verified: typecheck pass; npm test 45 tests, 42 pass, 0 fail, 3 skipped (xvfb/Go
 
 Added tests/authoring-godot.test.ts: prompt → GameSpec → buildGame → GodotEngineAdapter.runProject → real xvfb screenshot. typecheck pass; npm test 46/46 (0 skipped, Godot+xvfb present); example exit 0. Push 403 known.
 **Next executable task.** LLM-planner interface hook (GamePlanner interface + fallback), then Unity/Unreal adapter stubs.
+
+## Cycle 11 — GamePlanner hook (2026-12-19)
+
+Added `GamePlanner` interface + `planWithFallback` (validates planner output, falls back to deterministic planner). 1 new test. typecheck pass; npm test 47 tests, 44 pass, 0 fail, 3 skipped (xvfb missing this run); example exit 0. Push 403 known.
+**Next executable task.** Unity/Unreal adapter stubs implementing EngineAdapter contract (export-only, no real run), then reinstall xvfb and re-verify screenshot tests.

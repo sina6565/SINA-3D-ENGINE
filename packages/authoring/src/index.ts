@@ -86,3 +86,29 @@ export async function buildGame(adapter: EngineAdapter, spec: GameSpec): Promise
   }
   return { ok: true, value: { project: project.value, scene: scene.value, entities } } as unknown as Result<BuiltGame>;
 }
+
+/** Pluggable planner (e.g. an LLM). Must return a GameSpec; output is always validated. */
+export interface GamePlanner {
+  plan(prompt: string): Promise<GameSpec>;
+}
+
+/**
+ * Runs the given planner; if it throws or yields an invalid spec, falls back to the deterministic
+ * planner. Returns which planner produced the spec.
+ */
+export async function planWithFallback(
+  prompt: string,
+  planner?: GamePlanner,
+): Promise<{ spec: GameSpec; source: "planner" | "fallback"; reason?: string }> {
+  if (planner) {
+    try {
+      const spec = await planner.plan(prompt);
+      const errors = validateGameSpec(spec);
+      if (errors.length === 0) return { spec, source: "planner" };
+      return { spec: planGameFromPrompt(prompt), source: "fallback", reason: errors.join("; ") };
+    } catch (e) {
+      return { spec: planGameFromPrompt(prompt), source: "fallback", reason: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  return { spec: planGameFromPrompt(prompt), source: "fallback", reason: "no planner configured" };
+}

@@ -34,3 +34,17 @@ test("buildGame reports validation errors instead of throwing", async () => {
   const res = await buildGame(new InMemoryEngineAdapter(), { name: "x", sceneName: "Main", entities: [] });
   assert.equal(res.ok, false);
 });
+
+import { planWithFallback } from "@sina/authoring";
+
+test("planWithFallback uses a valid custom planner, falls back on throw or invalid spec", async () => {
+  const good = { plan: async () => ({ name: "X", sceneName: "Main", entities: [{ name: "P", kind: "player" as const, position: [0, 0, 0] as [number, number, number] }] }) };
+  assert.equal((await planWithFallback("a game", good)).source, "planner");
+  const bad = { plan: async () => ({ name: "X", sceneName: "Main", entities: [] }) };
+  assert.equal((await planWithFallback("a game", bad)).source, "fallback");
+  const boom = { plan: async () => { throw new Error("llm down"); } };
+  const r = await planWithFallback("a game", boom);
+  assert.equal(r.source, "fallback");
+  assert.equal(r.reason, "llm down");
+  assert.equal((await planWithFallback("a game")).source, "fallback");
+});
