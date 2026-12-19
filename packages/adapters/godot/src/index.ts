@@ -224,6 +224,7 @@ export interface GodotEngineAdapterOptions {
   /** Directory for generated projects and screenshots (default: a fresh temp dir). */
   workDir?: string;
   timeoutMs?: number;
+  spin?: boolean;
 }
 
 /**
@@ -246,7 +247,7 @@ export class GodotEngineAdapter extends InMemoryEngineAdapter {
     if (snapshot.scenes.length === 0) return base;
     const dir = this.godot.workDir ?? (await mkdtemp(join(tmpdir(), "sina-run-")));
     await mkdir(dir, { recursive: true });
-    await writeGodotProject(snapshot, dir);
+    await writeGodotProject(snapshot, dir, { spin: this.godot.spin === true });
     const run = await runGodotHeadless(dir, { binary, ...(this.godot.timeoutMs !== undefined ? { timeoutMs: this.godot.timeoutMs } : {}) });
     const shot = await captureScreenshot(dir, join(dir, "screenshot.png"), { binary, ...(this.godot.timeoutMs !== undefined ? { timeoutMs: this.godot.timeoutMs } : {}) });
     const errors = [...run.errors, ...shot.errors];
