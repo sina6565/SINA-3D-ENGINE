@@ -88,3 +88,9 @@ no `EngineAdapter` implementation over Godot yet; rotation/components not export
 
 **Next executable task.** Screenshot path (Movie Maker mode `--write-movie out.png --fixed-fps`, test if software GL works
 without display), then implement `EngineAdapter.runProject` backed by Godot.
+
+## Cycle 4 — screenshot probe (2026-12-19)
+
+Probe: Godot 4.3 with `--rendering-driver opengl3 --write-movie` fails in this sandbox (no display server, no xvfb-run).
+No code change. Screenshot needs xvfb/Mesa llvmpipe, unavailable here; next: try apt/pip-installable xvfb or
+implement `EngineAdapter.runProject` over Godot headless (logs only). Push still 403.
