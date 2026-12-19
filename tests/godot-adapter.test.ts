@@ -81,3 +81,12 @@ test("godot rotation export: 90deg about Y maps X axis to -Z", () => {
   const near = (a: number, c: number) => assert.ok(Math.abs(a - c) < 1e-9, `${a} vs ${c}`);
   near(b[0]!, 0); near(b[2]!, 1); near(b[6]!, -1); near(b[8]!, 0); near(b[4]!, 1);
 });
+
+test("renderSceneTscn meshes option emits visible MeshInstance3D boxes", () => {
+  const plain = renderSceneTscn(snapshot);
+  assert.ok(!plain.includes("MeshInstance3D"));
+  const withMeshes = renderSceneTscn(snapshot, 0, { meshes: true });
+  assert.ok(withMeshes.includes('[sub_resource type="BoxMesh" id="SinaBox"]'));
+  assert.equal((withMeshes.match(/type="MeshInstance3D"/g) ?? []).length, 2);
+  assert.ok(withMeshes.includes('mesh = SubResource("SinaBox")'));
+});

@@ -42,17 +42,20 @@ function transformLiteral(e: Entity): string {
 }
 
 /** Renders one scene of a snapshot as a Godot 4 .tscn text scene. Original generator. */
-export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0): string {
+export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0, options: { meshes?: boolean } = {}): string {
   const entry = snapshot.scenes[sceneIndex];
   if (!entry) throw new Error(`snapshot has no scene at index ${sceneIndex}`);
-  const lines: string[] = ["[gd_scene format=3]", ""];
+  const lines: string[] = options.meshes
+    ? ["[gd_scene load_steps=2 format=3]", "", '[sub_resource type="BoxMesh" id="SinaBox"]', ""]
+    : ["[gd_scene format=3]", ""];
   lines.push(`[node name=${gdString(nodeName(entry.scene.name))} type="Node3D"]`);
   const used = new Set<string>();
   for (const e of entry.entities) {
     let name = nodeName(e.name);
     while (used.has(name)) name += "_";
     used.add(name);
-    lines.push("", `[node name=${gdString(name)} type="Node3D" parent="."]`);
+    lines.push("", `[node name=${gdString(name)} type="${options.meshes ? "MeshInstance3D" : "Node3D"}" parent="."]`);
+    if (options.meshes) lines.push('mesh = SubResource("SinaBox")');
     lines.push(`transform = ${transformLiteral(e)}`);
     lines.push(`metadata/sina_entity_id = ${gdString(e.id)}`);
   }
