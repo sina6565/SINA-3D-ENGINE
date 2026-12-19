@@ -12,6 +12,7 @@
     { "path": "./packages/orchestrator" },
     { "path": "./packages/adapters/memory" },
     { "path": "./packages/adapters/godot" },
+    { "path": "./packages/adapters/engine-export" },
     { "path": "./packages/authoring" }
   ]
 }

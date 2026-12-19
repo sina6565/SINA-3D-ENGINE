@@ -11,6 +11,7 @@
     "packages/orchestrator",
     "packages/adapters/memory",
     "packages/adapters/godot",
+    "packages/adapters/engine-export",
     "packages/authoring"
   ],
   "scripts": {
@@ -21,6 +22,7 @@
   },
   "dependencies": {
     "@sina/adapter-godot": "*",
+    "@sina/adapter-engine-export": "*",
     "@sina/adapter-memory": "*",
     "@sina/contracts": "*",
     "@sina/orchestrator": "*",
