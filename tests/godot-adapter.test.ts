@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ProjectSnapshot } from "@sina/contracts";
-import { GodotEngineAdapter, captureScreenshot, detectGodotBinary, renderSceneTscn, basisRows, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
+import { GodotEngineAdapter, captureScreenshot, detectGodotBinary, renderSceneTscn, basisRows, runGodotHeadless, writeGodotProject, nodeName, parseGodotVersion, isSupportedGodotVersion, GODOT_TARGET_VERSION } from "@sina/adapter-godot";
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const snapshot: ProjectSnapshot = {
@@ -110,4 +110,21 @@ test("spin script is written and the spinning scene renders in real Godot", asyn
   const r = await captureScreenshot(dir, png);
   assert.equal(r.saved, true, r.stdout + r.stderr);
   assert.ok((await stat(png)).size > 1000);
+});
+
+test("Godot version policy targets 4.8 with 4.7 minimum", () => {
+  assert.equal(GODOT_TARGET_VERSION, "4.8");
+  assert.deepEqual(parseGodotVersion("4.8.stable.official.abc123"), [4, 8]);
+  assert.equal(isSupportedGodotVersion("4.8.stable.official.abc"), true);
+  assert.equal(isSupportedGodotVersion("4.7.stable.official.abc"), true);
+  assert.equal(isSupportedGodotVersion("4.3.stable.official.abc"), false);
+  assert.equal(isSupportedGodotVersion("garbage"), false);
+});
+
+test("detected Godot binary reports a supported version (skipped without binary)", async (t) => {
+  const bin = detectGodotBinary();
+  if (!bin) return t.skip("no Godot binary");
+  const { spawnSync } = await import("node:child_process");
+  const out = spawnSync(bin, ["--version"], { encoding: "utf8" }).stdout;
+  assert.equal(isSupportedGodotVersion(out), true, `unsupported Godot: ${out}`);
 });

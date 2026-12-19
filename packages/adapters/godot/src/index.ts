@@ -91,9 +91,28 @@ func _process(_delta):
 \treturn false
 `;
 
+/** Godot version this adapter targets (verified with real runs) and the oldest accepted. */
+export const GODOT_TARGET_VERSION = "4.8";
+export const GODOT_MIN_VERSION = "4.7";
+/** project.godot format shared by Godot 4.0 – 4.8. */
+export const GODOT_CONFIG_VERSION = 5;
+
+/** Parses "Godot Engine v4.8.stable.official.xxx" or "4.8.stable..." into [major, minor]. */
+export function parseGodotVersion(text: string): [number, number] | null {
+  const m = /(?:v)?(\d+)\.(\d+)(?:\.\d+)?(?:\.|-)(?:stable|beta|rc|dev)/.exec(text.trim());
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+export function isSupportedGodotVersion(text: string): boolean {
+  const v = parseGodotVersion(text);
+  if (!v) return false;
+  const [maj, min] = GODOT_MIN_VERSION.split(".").map(Number) as [number, number];
+  return v[0] > maj || (v[0] === maj && v[1] >= min);
+}
+
 export function renderProjectGodot(snapshot: ProjectSnapshot, mainScene = "res://main.tscn"): string {
   return [
-    "config_version=5",
+    `config_version=${GODOT_CONFIG_VERSION}`,
     "",
     "[application]",
     `config/name=${gdString(snapshot.project.name)}`,

@@ -311,7 +311,7 @@ export interface EngineAdapter {
 /** Declarative description of an external engine backend (Godot, Unity, Unreal). Contract only; no engine code. */
 export interface EngineTargetDescriptor {
   engine: "godot" | "unity" | "unreal";
-  /** Minimum supported engine version, e.g. "4.3", "6000.0", "5.4". */
+  /** Minimum supported engine version, e.g. "4.7", "6000.0", "5.4". */
   minVersion: string;
   /** How the adapter drives the engine. */
   driver: "cli-headless" | "batchmode" | "commandlet";
@@ -322,7 +322,7 @@ export interface EngineTargetDescriptor {
 }
 
 export const ENGINE_TARGETS: readonly EngineTargetDescriptor[] = [
-  { engine: "godot", minVersion: "4.3", driver: "cli-headless", screenshotNeedsDisplay: true, licenseNote: "MIT" },
+  { engine: "godot", minVersion: "4.7", driver: "cli-headless", screenshotNeedsDisplay: true, licenseNote: "MIT" },
   { engine: "unity", minVersion: "6000.0", driver: "batchmode", screenshotNeedsDisplay: true, licenseNote: "Unity Personal; user-installed editor" },
   { engine: "unreal", minVersion: "5.4", driver: "commandlet", screenshotNeedsDisplay: true, licenseNote: "Epic EULA; user-installed editor" },
 ];
