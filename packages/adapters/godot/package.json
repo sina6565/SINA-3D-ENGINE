@@ -5,6 +5,7 @@
   "exports": "./dist/index.js",
   "dependencies": {
     "@sina/contracts": "*",
-    "@sina/adapter-memory": "*"
+    "@sina/adapter-memory": "*",
+    "@sina/engine": "*"
   }
 }

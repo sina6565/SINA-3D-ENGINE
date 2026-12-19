@@ -74,6 +74,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.collect": { level: "emulated", note: "Area3D + GDScript game rules" },
     "rules.enemy.chase": { level: "emulated", note: "GDScript steering" },
     "rules.winlose": { level: "emulated", note: "GDScript game controller" },
+    "audio.sfx": { level: "unsupported", note: "no audio synthesis/assets generated yet" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
   unity: manifest("unity", "6 LTS (C# codegen, not executed)", {
@@ -157,4 +158,34 @@ export function applyToolCall(b: SceneBuilder, name: string, args: Record<string
     case "sina.rules.set": b.rules(args as Rules); return;
     default: throw new Error(`unknown or non-mutating tool: ${name}`);
   }
+}
+
+/** Reference sample authored ONLY through the SDK: third-person collect-and-evade arena. */
+export function arenaSample(opts: { orbs?: number; enemies?: number } = {}): SceneDef {
+  const orbs = opts.orbs ?? 8;
+  const enemies = opts.enemies ?? 3;
+  const b = new SceneBuilder("SINA SDK Arena")
+    .entity("sun", [0, 12, 0], [{ kind: "light", type: "directional", energy: 0.9, shadows: true }])
+    .entity("floor", [0, -0.5, 0], [{ kind: "mesh", shape: "box", size: [36, 1, 36], material: { color: [0.22, 0.4, 0.26], roughness: 0.9 } }, { kind: "staticBody" }])
+    .entity("player", [0, 1, 0], [{ kind: "mesh", shape: "capsule", size: [0.8, 1.8, 0.8], material: { color: [0.2, 0.5, 0.95], roughness: 0.4 } }, { kind: "character", speed: 7, jump: 7, inputPrefix: "move" }])
+    .entity("camera", [0, 6, 8], [{ kind: "camera", follow: "player", offset: [0, 5.5, 8], fov: 70 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Orbs", bind: "score" }])
+    .entity("hud_hp", [0, 0, 0], [{ kind: "hudLabel", text: "Health", bind: "health" }]);
+  const walls: [string, [number, number, number], [number, number, number]][] = [
+    ["wall_n", [0, 1.5, -18.5], [38, 3, 1]], ["wall_s", [0, 1.5, 18.5], [38, 3, 1]],
+    ["wall_w", [-18.5, 1.5, 0], [1, 3, 36]], ["wall_e", [18.5, 1.5, 0], [1, 3, 36]],
+  ];
+  for (const [id, pos, size] of walls) b.entity(id, pos, [{ kind: "mesh", shape: "box", size, material: { color: [0.55, 0.52, 0.6], roughness: 0.8 } }, { kind: "staticBody" }]);
+  for (let i = 0; i < orbs; i++) {
+    const a = (Math.PI * 2 * i) / orbs;
+    const r = 6 + (i % 3) * 3;
+    b.entity(`orb_${i}`, [Math.cos(a) * r, 1, Math.sin(a) * r], [{ kind: "mesh", shape: "sphere", size: [0.8, 0.8, 0.8], material: { color: [1, 0.8, 0.1], roughness: 0.2 } }, { kind: "trigger", radius: 0.7, onEnter: "collect" }]);
+  }
+  for (let i = 0; i < enemies; i++) {
+    const a = (Math.PI * 2 * i) / Math.max(1, enemies) + 0.5;
+    b.entity(`enemy_${i}`, [Math.cos(a) * 14, 0.9, Math.sin(a) * 14], [{ kind: "mesh", shape: "box", size: [1.2, 1.6, 1.2], material: { color: [0.9, 0.15, 0.15], roughness: 0.5 } }, { kind: "enemyChase", target: "player", speed: 3.2 }]);
+  }
+  for (const [x, z] of [[8, 8], [-9, 6], [-7, -10], [10, -8]] as const) b.entity(`pillar_${x}_${z}`, [x, 1.5, z], [{ kind: "mesh", shape: "box", size: [2, 3, 2], material: { color: [0.7, 0.45, 0.3], roughness: 0.6 } }, { kind: "staticBody" }]);
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
+    .rules({ winScore: orbs, startHealth: 3 }).build();
 }
