@@ -176,3 +176,9 @@ GodotEngineAdapter({spin:true}) writes sina_spin.gd in runProject; real-run test
 
 xvfb reinstalled. typecheck pass; npm test 53/53, 0 skipped; example exit 0. HEAD a49691a + this note. Push 403 known.
 **Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test.
+
+## Cycle 20 — Godot 4.8 migration (2026-12-20)
+
+Branch feat/godot-4.8 from main 4353cdf. Adapter now exports GODOT_TARGET_VERSION=4.8, GODOT_MIN_VERSION=4.7, GODOT_CONFIG_VERSION=5 (project.godot format unchanged in 4.8), parseGodotVersion/isSupportedGodotVersion; contracts engine capability minVersion 4.3 -> 4.7. 2 new tests (version policy; real binary reports supported version).
+Verified with SINA_GODOT_BIN=Godot_v4.8-stable_linux.arm64: typecheck pass; npm test 55/55, 0 skipped (real headless run + xvfb screenshots + spin script all pass on 4.8); example exit 0. No API incompatibilities found between 4.3-generated scenes and 4.8.
+**Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test on 4.8; wire spin into authoring buildGame.
