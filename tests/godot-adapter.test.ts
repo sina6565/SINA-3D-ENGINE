@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { ProjectSnapshot } from "@sina/contracts";
-import { GodotEngineAdapter, captureScreenshot, detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
+import { GodotEngineAdapter, captureScreenshot, detectGodotBinary, renderSceneTscn, basisRows, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const snapshot: ProjectSnapshot = {
@@ -74,4 +74,10 @@ test("GodotEngineAdapter.runProject runs real Godot and returns a screenshot (sk
   assert.equal(r.value.rendered, true);
   assert.equal(r.value.entityCount, 2);
   assert.ok((await stat(r.value.screenshotPath!)).size > 500);
+});
+
+test("godot rotation export: 90deg about Y maps X axis to -Z", () => {
+  const b = basisRows({ x: 0, y: Math.PI / 2, z: 0 }, { x: 1, y: 1, z: 1 });
+  const near = (a: number, c: number) => assert.ok(Math.abs(a - c) < 1e-9, `${a} vs ${c}`);
+  near(b[0]!, 0); near(b[2]!, 1); near(b[6]!, -1); near(b[8]!, 0); near(b[4]!, 1);
 });

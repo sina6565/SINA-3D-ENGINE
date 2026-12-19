@@ -18,10 +18,27 @@ export function nodeName(value: string): string {
   return cleaned.length > 0 ? cleaned : "Node";
 }
 
+function num(n: number): string {
+  const r = Math.round(n * 1e6) / 1e6;
+  return String(Object.is(r, -0) ? 0 : r);
+}
+
+/** Basis rows (row-major) for Euler radians in Godot's default YXZ order, times scale on the columns. */
+export function basisRows(rot: { x: number; y: number; z: number }, s: { x: number; y: number; z: number }): number[] {
+  const [cx, sx, cy, sy, cz, sz] = [Math.cos(rot.x), Math.sin(rot.x), Math.cos(rot.y), Math.sin(rot.y), Math.cos(rot.z), Math.sin(rot.z)];
+  // R = Ry * Rx * Rz
+  const r = [
+    cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx,
+    cx * sz, cx * cz, -sx,
+    -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx,
+  ];
+  return [r[0]! * s.x, r[1]! * s.y, r[2]! * s.z, r[3]! * s.x, r[4]! * s.y, r[5]! * s.z, r[6]! * s.x, r[7]! * s.y, r[8]! * s.z];
+}
+
 function transformLiteral(e: Entity): string {
-  const { position: p, scale: s } = e.transform;
-  // Rotation is applied through Godot's rotation property (Euler radians) on Node3D via separate line.
-  return `Transform3D(${s.x}, 0, 0, 0, ${s.y}, 0, 0, 0, ${s.z}, ${p.x}, ${p.y}, ${p.z})`;
+  const { position: p, rotation: r, scale: s } = e.transform;
+  const b = basisRows(r, s);
+  return `Transform3D(${[...b, p.x, p.y, p.z].map(num).join(", ")})`;
 }
 
 /** Renders one scene of a snapshot as a Godot 4 .tscn text scene. Original generator. */
