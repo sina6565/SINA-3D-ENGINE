@@ -182,3 +182,9 @@ xvfb reinstalled. typecheck pass; npm test 53/53, 0 skipped; example exit 0. HEA
 Branch feat/godot-4.8 from main 4353cdf. Adapter now exports GODOT_TARGET_VERSION=4.8, GODOT_MIN_VERSION=4.7, GODOT_CONFIG_VERSION=5 (project.godot format unchanged in 4.8), parseGodotVersion/isSupportedGodotVersion; contracts engine capability minVersion 4.3 -> 4.7. 2 new tests (version policy; real binary reports supported version).
 Verified with SINA_GODOT_BIN=Godot_v4.8-stable_linux.arm64: typecheck pass; npm test 55/55, 0 skipped (real headless run + xvfb screenshots + spin script all pass on 4.8); example exit 0. No API incompatibilities found between 4.3-generated scenes and 4.8.
 **Next executable task.** Platformer movement GDScript template (CharacterBody3D) with real-run test on 4.8; wire spin into authoring buildGame.
+
+## Cycle 21 — arena3d sample (2026-12-20)
+
+Branch feat/arena3d-sample off main 5812dde. New packages/adapters/godot/src/arena3d.ts: original GDScript third-person 3D game (player, follow camera, light/shadows, orbs, chasing enemies, HUD EN/FA, win/lose) + writeArena3dProject + runArena3dAutotest (headless autopilot; marker SINA_AUTOTEST_PASS genre=arena3d). Provenance in docs/research/AI_STUDIO-0001.md.
+Verified on real Godot 4.8: autotest passed (8/8 orbs, 0 hits, 1162 frames, ~0.45 s); 1280x720 xvfb gameplay screenshot saved; npm test 59/59, 0 skipped; example exit 0.
+**Next executable task.** Make the visuals better (textured floor, character animation, particles), then more 3D genres (runner3d, platformer) using the same autotest contract; wire arena3d into authoring buildGame via prompt.
