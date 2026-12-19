@@ -146,3 +146,8 @@ Verified: typecheck pass; npm test 49/49, 0 skipped; example exit 0. Commit e1d7
 
 `renderSceneTscn(snapshot, idx, {meshes:true})` emits MeshInstance3D + shared BoxMesh so screenshots show entities. 1 new test. typecheck pass; npm test 50 tests, 47 pass, 0 fail, 3 skipped (xvfb missing this run); example exit 0. Push 403 known.
 **Next executable task.** Reinstall xvfb, real-run screenshot with meshes on; GDScript spin/platformer template.
+
+## Cycle 14 — re-verification (2026-12-19)
+
+xvfb present; with SINA_GODOT_BIN set: typecheck pass; npm test 50/50, 0 skipped; example exit 0. HEAD 7d0ac99. No new feature this cycle. Push 403 known.
+**Next executable task.** Real-run screenshot with meshes on; GDScript spin/platformer template.
