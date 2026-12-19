@@ -125,3 +125,8 @@ Added `EngineTargetDescriptor` + `ENGINE_TARGETS` (godot/unity/unreal) to contra
 New package `@sina/authoring`: `GameSpec` (engine-neutral), deterministic `planGameFromPrompt` (offline fallback for a future LLM planner), `validateGameSpec`, `buildGame(adapter, spec)` using only the EngineAdapter contract. 4 new tests (tests/authoring.test.ts).
 Verified: typecheck pass; npm test 45 tests, 42 pass, 0 fail, 3 skipped (xvfb/Godot real-run tests skipped: xvfb missing this run); example exit 0. Push 403 known.
 **Next executable task.** Wire buildGame → GodotEngineAdapter.runProject end-to-end test (needs xvfb reinstall via apt), then an LLM-planner interface hook and Unity/Unreal adapter stubs.
+
+## Cycle 10 — buildGame → Godot end-to-end (2026-12-19)
+
+Added tests/authoring-godot.test.ts: prompt → GameSpec → buildGame → GodotEngineAdapter.runProject → real xvfb screenshot. typecheck pass; npm test 46/46 (0 skipped, Godot+xvfb present); example exit 0. Push 403 known.
+**Next executable task.** LLM-planner interface hook (GamePlanner interface + fallback), then Unity/Unreal adapter stubs.
