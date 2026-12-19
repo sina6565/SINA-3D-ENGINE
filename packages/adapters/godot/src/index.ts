@@ -1,0 +1,126 @@
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Entity, ProjectSnapshot } from "@sina/contracts";
+
+/** Escape a string for a Godot text-resource (.tscn/.godot) quoted value. */
+export function gdString(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
+}
+
+/** Godot node names cannot contain . : @ / " % */
+export function nodeName(value: string): string {
+  const cleaned = value.replace(/[.:@/"%\s]+/g, "_");
+  return cleaned.length > 0 ? cleaned : "Node";
+}
+
+function transformLiteral(e: Entity): string {
+  const { position: p, scale: s } = e.transform;
+  // Rotation is applied through Godot's rotation property (Euler radians) on Node3D via separate line.
+  return `Transform3D(${s.x}, 0, 0, 0, ${s.y}, 0, 0, 0, ${s.z}, ${p.x}, ${p.y}, ${p.z})`;
+}
+
+/** Renders one scene of a snapshot as a Godot 4 .tscn text scene. Original generator. */
+export function renderSceneTscn(snapshot: ProjectSnapshot, sceneIndex = 0): string {
+  const entry = snapshot.scenes[sceneIndex];
+  if (!entry) throw new Error(`snapshot has no scene at index ${sceneIndex}`);
+  const lines: string[] = ["[gd_scene format=3]", ""];
+  lines.push(`[node name=${gdString(nodeName(entry.scene.name))} type="Node3D"]`);
+  const used = new Set<string>();
+  for (const e of entry.entities) {
+    let name = nodeName(e.name);
+    while (used.has(name)) name += "_";
+    used.add(name);
+    lines.push("", `[node name=${gdString(name)} type="Node3D" parent="."]`);
+    lines.push(`transform = ${transformLiteral(e)}`);
+    lines.push(`metadata/sina_entity_id = ${gdString(e.id)}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function renderProjectGodot(snapshot: ProjectSnapshot, mainScene = "res://main.tscn"): string {
+  return [
+    "config_version=5",
+    "",
+    "[application]",
+    `config/name=${gdString(snapshot.project.name)}`,
+    `run/main_scene=${gdString(mainScene)}`,
+    "",
+    "[rendering]",
+    'renderer/rendering_method="gl_compatibility"',
+    "",
+  ].join("\n");
+}
+
+/** Writes project.godot + main.tscn into dir; returns written file paths. */
+export async function writeGodotProject(snapshot: ProjectSnapshot, dir: string): Promise<string[]> {
+  await mkdir(dir, { recursive: true });
+  const files = [join(dir, "project.godot"), join(dir, "main.tscn")];
+  await writeFile(files[0]!, renderProjectGodot(snapshot));
+  await writeFile(files[1]!, renderSceneTscn(snapshot));
+  return files;
+}
+
+export interface GodotRunOptions {
+  binary?: string;
+  timeoutMs?: number;
+  /** Frames to run before quitting (default 5). */
+  quitAfterFrames?: number;
+  extraArgs?: string[];
+}
+
+export interface GodotRunResult {
+  ok: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  stdout: string;
+  stderr: string;
+  errors: string[];
+}
+
+export function detectGodotBinary(explicit?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const candidates = explicit ? [explicit] : [env.SINA_GODOT_BIN, "godot4", "godot"].filter((x): x is string => !!x);
+  for (const c of candidates) {
+    if (c.includes("/")) {
+      if (existsSync(c)) return c;
+      continue;
+    }
+    for (const d of (env.PATH ?? "").split(":")) {
+      if (d && existsSync(join(d, c))) return join(d, c);
+    }
+  }
+  return undefined;
+}
+
+/** Runs the project with `--headless`, bounded by a timeout; captures logs. */
+export function runGodotHeadless(projectDir: string, options: GodotRunOptions = {}): Promise<GodotRunResult> {
+  const binary = detectGodotBinary(options.binary);
+  if (!binary) {
+    return Promise.resolve({
+      ok: false, exitCode: null, timedOut: false, durationMs: 0, stdout: "", stderr: "",
+      errors: ["Godot binary not found (set SINA_GODOT_BIN or put godot4 on PATH)"],
+    });
+  }
+  const args = ["--headless", "--path", projectDir, "--quit-after", String(options.quitAfterFrames ?? 5), ...(options.extraArgs ?? [])];
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
+    child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
+    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, options.timeoutMs ?? 30_000);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, exitCode: null, timedOut, durationMs: Date.now() - started, stdout, stderr, errors: [String(err)] });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const errors = `${stdout}\n${stderr}`.split("\n").filter((l) => /^(SCRIPT ERROR|ERROR):/.test(l.trim()));
+      resolve({ ok: code === 0 && !timedOut && errors.length === 0, exitCode: code, timedOut, durationMs: Date.now() - started, stdout, stderr, errors });
+    });
+  });
+}

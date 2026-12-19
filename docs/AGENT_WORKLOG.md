@@ -69,3 +69,22 @@ safarpour65 has no write access to sina6565/SINA-3D-ENGINE); patches in `/worksp
 **Next executable task.** Phase 3 start: Godot 4 headless adapter research + contract (`packages/adapters/godot`):
 detect a free Godot 4 binary, generate a minimal project from a SINA snapshot, run `--headless` with a timeout,
 capture logs, and screenshot via a rendering run (xvfb/`--rendering-driver opengl3` or Movie Maker mode).
+
+## Cycle 3 — Phase 3 start: Godot 4 headless adapter (2026-12-19)
+
+**Implemented (original code).** New package `packages/adapters/godot` (`@sina/adapter-godot`): `renderSceneTscn`,
+`renderProjectGodot`, `writeGodotProject` (snapshot → `project.godot` + `main.tscn`, gl_compatibility renderer),
+`detectGodotBinary` (explicit → `SINA_GODOT_BIN` → PATH), `runGodotHeadless` (`--headless --path --quit-after N`,
+SIGKILL timeout, stdout/stderr capture, `ERROR:`/`SCRIPT ERROR:` line detection).
+
+**Verified.** Godot 4.3-stable official arm64 binary (free, MIT) downloaded to `/workspace/work/tools/` (not committed);
+real headless run of a generated project exits 0 with no errors. `npm run typecheck` pass; `npm test` 37/37;
+`npm run example` exit 0. Without a binary the real-run test skips.
+
+**Branch / PR.** `feat/phase-3-godot-adapter` stacked on `feat/phase-2-outbox`. Push still 403 (safarpour65 pull-only); patches in `/workspace/work/out/`.
+
+**Remaining.** No screenshot yet (headless uses a dummy renderer; needs xvfb + GL or `--write-movie`, not available here);
+no `EngineAdapter` implementation over Godot yet; rotation/components not exported.
+
+**Next executable task.** Screenshot path (Movie Maker mode `--write-movie out.png --fixed-fps`, test if software GL works
+without display), then implement `EngineAdapter.runProject` backed by Godot.

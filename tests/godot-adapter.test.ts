@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import type { ProjectSnapshot } from "@sina/contracts";
+import { detectGodotBinary, renderSceneTscn, runGodotHeadless, writeGodotProject, nodeName } from "@sina/adapter-godot";
+
+const v = (x: number, y: number, z: number) => ({ x, y, z });
+const snapshot: ProjectSnapshot = {
+  version: 1,
+  project: { id: "p1", name: 'Demo "Game"', settings: {}, renderer: "forward", targetPlatform: "desktop", sceneIds: ["s1"], createdAt: "t", updatedAt: "t" },
+  scenes: [{
+    scene: { id: "s1", projectId: "p1", name: "Main Scene", settings: {}, environment: {}, entityIds: ["e1", "e2"] },
+    entities: [
+      { id: "e1", sceneId: "s1", name: "Cube.1", transform: { position: v(1, 2, 3), rotation: v(0, 0, 0), scale: v(1, 1, 1) }, components: [], properties: {} },
+      { id: "e2", sceneId: "s1", name: "Cube.1", transform: { position: v(0, 0, 0), rotation: v(0, 0, 0), scale: v(2, 2, 2) }, components: [], properties: {} },
+    ],
+  }],
+};
+
+test("node names are sanitised and deduplicated in the generated scene", () => {
+  assert.equal(nodeName("a.b c"), "a_b_c");
+  const tscn = renderSceneTscn(snapshot);
+  assert.match(tscn, /\[node name="Cube_1" type="Node3D" parent="\."\]/);
+  assert.match(tscn, /\[node name="Cube_1_" type="Node3D" parent="\."\]/);
+  assert.match(tscn, /Transform3D\(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3\)/);
+});
+
+test("real headless Godot run loads the generated project (skipped without a binary)", async (t) => {
+  const bin = detectGodotBinary();
+  if (!bin) return t.skip("no Godot binary (set SINA_GODOT_BIN)");
+  const dir = await mkdtemp(join(tmpdir(), "sina-godot-"));
+  await writeGodotProject(snapshot, dir);
+  assert.match(await readFile(join(dir, "project.godot"), "utf8"), /config\/name="Demo \\"Game\\""/);
+  const r = await runGodotHeadless(dir, { timeoutMs: 60_000 });
+  assert.equal(r.timedOut, false);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.exitCode, 0);
+  assert.match(r.stdout, /Godot Engine v4/);
+});
+
+test("missing binary yields a structured failure", async () => {
+  const r = await runGodotHeadless("/nonexistent", { binary: "/nonexistent/godot" });
+  assert.equal(r.ok, false);
+  assert.match(r.errors[0] ?? "", /not found/);
+});

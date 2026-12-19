@@ -9,7 +9,8 @@
     "packages/contracts",
     "packages/kernel",
     "packages/orchestrator",
-    "packages/adapters/memory"
+    "packages/adapters/memory",
+    "packages/adapters/godot"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -18,6 +19,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@sina/adapter-godot": "*",
     "@sina/adapter-memory": "*",
     "@sina/contracts": "*",
     "@sina/orchestrator": "*"

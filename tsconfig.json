@@ -10,6 +10,7 @@
     { "path": "./packages/contracts" },
     { "path": "./packages/kernel" },
     { "path": "./packages/orchestrator" },
-    { "path": "./packages/adapters/memory" }
+    { "path": "./packages/adapters/memory" },
+    { "path": "./packages/adapters/godot" }
   ]
 }
