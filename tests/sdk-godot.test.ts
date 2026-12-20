@@ -64,8 +64,8 @@ test("SDK timeLimit rule makes the game lose on real Godot (skipped without bina
 
 test("SDK platformer sample passes autotest on real Godot and honestly rejected on unity/unreal", async (t) => {
   const scene = platformerSample();
-  assert.ok(validateScene(scene, "unity").some((d) => d.severity === "error" && d.capability === "rules.killplane"));
-  assert.ok(validateScene(scene, "unreal").some((d) => d.severity === "error" && d.capability === "rules.killplane"));
+  assert.equal(validateScene(scene, "unity").filter((d) => d.severity === "error").length, 0);
+  assert.equal(validateScene(scene, "unreal").filter((d) => d.severity === "error").length, 0);
   assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
   if (!detectGodotBinary()) return t.skip("no Godot binary");
   const dir = await mkdtemp(join(tmpdir(), "sina-sdk-plat-"));

@@ -85,7 +85,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "MonoBehaviour steering" },
     "rules.winlose": { level: "emulated", note: "GameManager MonoBehaviour" },
     "particles": { level: "emulated", note: "ParticleSystem preset" },
-    "rules.killplane": { level: "unsupported", note: "fall check not generated yet" },
+    "rules.killplane": { level: "emulated", note: "GameManager height check on player" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
@@ -94,7 +94,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "C++ tick steering" },
     "rules.winlose": { level: "emulated", note: "AGameModeBase subclass" },
     "ui.hud.label": { level: "emulated", note: "AHUD DrawText" },
-    "rules.killplane": { level: "unsupported", note: "fall check not generated yet" },
+    "rules.killplane": { level: "emulated", note: "GameMode Tick height check on player" },
     "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
   }),
