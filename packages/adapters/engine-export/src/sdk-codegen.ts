@@ -241,6 +241,7 @@ function unrealSpawn(e: EntityDef): string {
     if (c.kind === "light") rows.push(`      E.bSun = true; E.Energy = ${f(c.energy)};`);
     if (c.kind === "camera") rows.push(`      E.bCamera = true; E.Offset = FVector(${f((c.offset?.[2] ?? 8) * 100)}, 0, ${f((c.offset?.[1] ?? 5) * 100)});`);
     if (c.kind === "animate") rows.push(`      E.SpinDeg = ${f(c.spin ?? 0)}; E.BobAmp = ${f((c.bobAmplitude ?? 0) * 100)}; E.BobSpeed = ${f(c.bobSpeed ?? 2)};`);
+    if (c.kind === "particles") rows.push(`      E.bFx = true; E.bFxSparkle = ${c.preset === "sparkle"};`);
     if (c.kind === "weapon") rows.push(`      E.bWeapon = true; E.Damage = ${f(c.damage)}; E.Range = ${f(c.range * 100)}; E.Cooldown = ${f(c.cooldown)};${unrealKeysFor.get(c.action)?.map((k) => ` E.FireKeys.Add(EKeys::${unrealKey(k)});`).join("") ?? ""}`);
     if (c.kind === "destructible") rows.push(`      E.bTarget = true; E.Hp = ${c.hp};`);
     if (c.kind === "hudLabel") rows.push(`      Labels.Add({TEXT("${esc(c.text)}"), TEXT("${c.bind ?? ""}")});`);
@@ -265,6 +266,7 @@ struct FSinaEntity {
   FString Id, Mesh; FVector Pos = FVector::ZeroVector, Size = FVector::OneVector, Offset = FVector::ZeroVector;
   FLinearColor Color = FLinearColor::White; float Speed = 0, Jump = 0, Radius = 0, Energy = 1, SpinDeg = 0, BobAmp = 0, BobSpeed = 2;
   bool bTarget = false, bWeapon = false; int32 Hp = 1; float Damage = 1, Range = 0, Cooldown = 0.3f; TArray<FKey> FireKeys;
+  bool bFx = false, bFxSparkle = false;
   bool bStatic = false, bPlayer = false, bTrigger = false, bDamage = false, bChaser = false, bSun = false, bCamera = false;
 };
 struct FSinaLabel { FString Text, Bind; };
@@ -276,6 +278,7 @@ public:
   ASinaGameMode();
   virtual void BeginPlay() override;
   virtual void Tick(float Dt) override;
+  float FxTimer = 0;
   int32 Score = 0, Health = ${scene.rules.startHealth ?? 3}, WinScore = ${scene.rules.winScore ?? 0};
   float TimeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;
   float KillZ = ${scene.rules.killY !== undefined ? (scene.rules.killY * 100).toFixed(1) + "f" : "-1e30f"}; // cm
@@ -383,6 +386,20 @@ void ASinaGameMode::Tick(float Dt) {
     if (!In.IsNearlyZero()) Facing = In.GetSafeNormal();
     TickWeapon(Dt, *P, PC);
     PC->SetViewTargetWithBlend(*P, 0.f);
+  }
+  FxTimer += Dt;
+  if (FxTimer > 0.12f) {
+    FxTimer = 0;
+    for (const FSinaEntity& E : Entities) {
+      if (!E.bFx) continue;
+      FVector At = E.Pos + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), E.bFxSparkle ? 0.f : FMath::FRandRange(0.f, 20.f));
+      AStaticMeshActor* Q = GetWorld()->SpawnActor<AStaticMeshActor>(At, FRotator::ZeroRotator);
+      UStaticMesh* QM = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+      Q->SetMobility(EComponentMobility::Movable);
+      if (QM) Q->GetStaticMeshComponent()->SetStaticMesh(QM);
+      Q->SetActorScale3D(FVector(E.bFxSparkle ? 0.06f : 0.1f));
+      Q->SetLifeSpan(0.8f);
+    }
   }
   for (const FSinaEntity& E : Entities) {
     AActor** A = Actors.Find(E.Id);

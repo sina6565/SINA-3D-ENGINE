@@ -17,10 +17,10 @@ test("valid scene yields only warnings on godot", () => {
   assert.ok(d.some((x) => x.capability === "camera.follow"));
 });
 test("unsupported capability is rejected honestly", () => {
-  const s = new SceneBuilder("p").entity("fx", [0, 0, 0], [{ kind: "particles", preset: "sparkle" }]).build();
+  const s = new SceneBuilder("p").entity("fx", [0, 0, 0], [{ kind: "skeletalAnimation", clip: "run" }]).build();
   const d = validateScene(s, "unreal");
-  assert.ok(d.some((x) => x.severity === "error" && x.capability === "particles"));
-  assert.equal(validateScene(s, "godot").filter((x) => x.severity === "error").length, 0);
+  assert.ok(d.some((x) => x.severity === "error" && x.capability === "animation.skeletal"));
+  assert.ok(validateScene(s, "godot").some((x) => x.severity === "error"));
 });
 test("dangling references and duplicate ids are errors", () => {
   const s = new SceneBuilder("b").entity("a", [0, 0, 0], [{ kind: "camera", follow: "ghost" }]).entity("a", [0, 0, 0], []).build();
