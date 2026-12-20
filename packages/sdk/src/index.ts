@@ -247,6 +247,26 @@ export function runnerSample(opts: { coins?: number; length?: number } = {}): Sc
     .rules({ winScore: coins, startHealth: 3, timeLimit: 90 }).build();
 }
 
+/** Reference checkpoint rally authored ONLY through the SDK: fast driver-style run through a ring of gates on a wide plain, against the clock. */
+export function rallySample(opts: { gates?: number } = {}): SceneDef {
+  const gates = Math.max(3, Math.min(opts.gates ?? 8, 16));
+  const b = new SceneBuilder("SINA SDK Rally")
+    .entity("sun", [0, 25, 0], [{ kind: "light", type: "directional", energy: 1, shadows: true }])
+    .entity("plain", [0, -0.5, 0], [{ kind: "mesh", shape: "box", size: [90, 1, 90], material: { color: [0.55, 0.45, 0.3], roughness: 0.95 } }, { kind: "staticBody" }])
+    .entity("player", [0, 1, 0], [{ kind: "mesh", shape: "box", size: [1.4, 0.8, 2.4], material: { color: [0.9, 0.1, 0.15], metallic: 0.6, roughness: 0.3 } }, { kind: "character", speed: 14, jump: 5, inputPrefix: "move" }])
+    .entity("camera", [0, 6, 10], [{ kind: "camera", follow: "player", offset: [0, 5, 9], fov: 75 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Gates", bind: "score" }]);
+  for (const [id, pos, size] of [["edge_n", [0, 1, -45.5], [92, 2, 1]], ["edge_s", [0, 1, 45.5], [92, 2, 1]], ["edge_w", [-45.5, 1, 0], [1, 2, 90]], ["edge_e", [45.5, 1, 0], [1, 2, 90]]] as [string, [number, number, number], [number, number, number]][])
+    b.entity(id, pos, [{ kind: "mesh", shape: "box", size, material: { color: [0.8, 0.8, 0.85], roughness: 0.7 } }, { kind: "staticBody" }]);
+  for (let i = 0; i < gates; i++) {
+    const a = (Math.PI * 2 * i) / gates;
+    const r = 14 + (i % 2) * 14;
+    b.entity(`gate_${i}`, [Math.cos(a) * r, 1.2, Math.sin(a) * r], [{ kind: "mesh", shape: "sphere", size: [1.6, 1.6, 1.6], material: { color: [0.2, 0.9, 0.4], roughness: 0.3 } }, { kind: "trigger", radius: 1.4, onEnter: "collect" }, { kind: "animate", spin: 90 }]);
+  }
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
+    .rules({ winScore: gates, startHealth: 1, timeLimit: 60 }).build();
+}
+
 const FA_DIGITS: Record<string, string> = { "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6 };
 
@@ -258,7 +278,7 @@ function promptCount(text: string, nouns: string[], fallback: number): number {
   return new RegExp(alt, "iu").test(text) ? fallback : -1;
 }
 
-export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" }; }
+export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" | "rally" }; }
 
 /**
  * Deterministic offline planner (English + Persian): prompt -> SceneDef through the SDK only.
@@ -272,11 +292,13 @@ export function planSceneFromPrompt(prompt: string): PromptPlan {
   const enemies = promptCount(text, ["enem(?:y|ies)", "monsters?", "دشمن", "هیولا"], 3);
   const o = orbs < 0 ? 8 : orbs;
   const e = enemies < 0 ? 3 : enemies;
-  const genre: "arena" | "platformer" | "runner" =
-    /platform|jump(?:ing)?\s+game|پلتفرم|پرش/iu.test(text) ? "platformer"
+  const genre: "arena" | "platformer" | "runner" | "rally" =
+    /rac(?:e|ing)|rally|checkpoint|car\b|مسابقه|رالی|ماشین/iu.test(text) ? "rally"
+    :     /platform|jump(?:ing)?\s+game|پلتفرم|پرش/iu.test(text) ? "platformer"
     : /runner|endless|lane|running|دو(?:یدن|نده)|مسیر/iu.test(text) ? "runner" : "arena";
   const scene = genre === "platformer" ? platformerSample(orbs < 0 ? {} : { platforms: orbs + 1 })
     : genre === "runner" ? runnerSample(orbs < 0 ? {} : { coins: orbs })
+    : genre === "rally" ? rallySample(orbs < 0 ? {} : { gates: orbs })
     : arenaSample({ orbs: o, enemies: e });
   scene.name = text.slice(0, 48);
   return { scene, intent: { orbs: o, enemies: genre === "arena" ? e : 0, language, genre } };

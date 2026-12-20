@@ -98,3 +98,17 @@ test("sfx plays on real Godot during the autotest (skipped without binary)", asy
   assert.match(r.run.stdout, /SINA_SFX collect/);
   assert.match(r.run.stdout, /SINA_SFX win/);
 });
+
+test("SDK rally sample + planner genre pass autotest on real Godot", async (t) => {
+  const { planSceneFromPrompt } = await import("@sina/engine");
+  const plan = planSceneFromPrompt("a fast racing game with 6 checkpoints");
+  assert.equal(plan.intent.genre, "rally");
+  assert.equal(planSceneFromPrompt("مسابقه ماشین").intent.genre, "rally");
+  const scene = (await import("@sina/engine")).rallySample();
+  for (const be of ["godot", "unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-rally-"));
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout);
+});
