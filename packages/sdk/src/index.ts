@@ -6,7 +6,7 @@ export type Color = readonly [number, number, number];
 export const CAPABILITIES = [
   "scene.entity", "transform", "mesh.primitive", "material.pbr", "light.directional", "light.shadows",
   "camera.follow", "physics.character", "physics.static", "physics.trigger", "input.action",
-  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "particles", "animation.skeletal",
+  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "rules.killplane", "particles", "animation.skeletal",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -27,7 +27,7 @@ export type Component =
 
 export interface EntityDef { id: string; position: Vec3; rotation?: Vec3; scale?: Vec3; components: Component[] }
 export interface InputAction { name: string; keys: string[] }
-export interface Rules { winScore?: number; startHealth?: number; /** seconds; the player loses when it runs out */ timeLimit?: number }
+export interface Rules { winScore?: number; startHealth?: number; /** seconds; the player loses when it runs out */ timeLimit?: number; /** player loses when falling below this world Y */ killY?: number }
 export interface SceneDef { name: string; entities: EntityDef[]; actions: InputAction[]; rules: Rules }
 
 export function capabilityOf(c: Component): Capability {
@@ -56,6 +56,7 @@ export function requiredCapabilities(s: SceneDef): Set<Capability> {
   }
   if (s.actions.length) r.add("input.action");
   if (s.rules.winScore !== undefined || s.rules.startHealth !== undefined || s.rules.timeLimit !== undefined) r.add("rules.winlose");
+  if (s.rules.killY !== undefined) r.add("rules.killplane");
   return r;
 }
 
@@ -74,6 +75,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.collect": { level: "emulated", note: "Area3D + GDScript game rules" },
     "rules.enemy.chase": { level: "emulated", note: "GDScript steering" },
     "rules.winlose": { level: "emulated", note: "GDScript game controller" },
+    "rules.killplane": { level: "emulated", note: "GDScript fall check" },
     "audio.sfx": { level: "unsupported", note: "no audio synthesis/assets generated yet" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
@@ -83,6 +85,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "MonoBehaviour steering" },
     "rules.winlose": { level: "emulated", note: "GameManager MonoBehaviour" },
     "particles": { level: "emulated", note: "ParticleSystem preset" },
+    "rules.killplane": { level: "unsupported", note: "fall check not generated yet" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
@@ -91,6 +94,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "C++ tick steering" },
     "rules.winlose": { level: "emulated", note: "AGameModeBase subclass" },
     "ui.hud.label": { level: "emulated", note: "AHUD DrawText" },
+    "rules.killplane": { level: "unsupported", note: "fall check not generated yet" },
     "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
   }),
@@ -137,7 +141,7 @@ export const OPERATIONS = [
   { name: "sina.scene.create", description: "Create an empty scene", props: { name: { type: "string" } }, required: ["name"] },
   { name: "sina.entity.add", description: "Add an entity with components", props: { id: { type: "string" }, position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 }, components: { type: "array", items: { type: "object" } } }, required: ["id", "position", "components"] },
   { name: "sina.input.bind", description: "Bind an input action to keys", props: { name: { type: "string" }, keys: { type: "array", items: { type: "string" } } }, required: ["name", "keys"] },
-  { name: "sina.rules.set", description: "Set win score / start health / time limit (seconds)", props: { winScore: { type: "integer" }, startHealth: { type: "integer" }, timeLimit: { type: "number", minimum: 1 } }, required: [] },
+  { name: "sina.rules.set", description: "Set win score / start health / time limit (seconds)", props: { winScore: { type: "integer" }, killY: { type: "number" }, startHealth: { type: "integer" }, timeLimit: { type: "number", minimum: 1 } }, required: [] },
   { name: "sina.scene.validate", description: "Validate scene against a backend capability manifest", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
   { name: "sina.project.export", description: "Generate an engine project from the scene", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
 ] as const;
@@ -192,6 +196,23 @@ export function arenaSample(opts: { orbs?: number; enemies?: number } = {}): Sce
   for (const [x, z] of ARENA_PILLARS) b.entity(`pillar_${x}_${z}`, [x, 1.5, z], [{ kind: "mesh", shape: "box", size: [2, 3, 2], material: { color: [0.7, 0.45, 0.3], roughness: 0.6 } }, { kind: "staticBody" }]);
   return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
     .rules({ winScore: orbs, startHealth: 3 }).build();
+}
+
+/** Reference platformer authored ONLY through the SDK: jump a staircase of floating platforms over a void. */
+export function platformerSample(opts: { platforms?: number } = {}): SceneDef {
+  const n = Math.max(2, Math.min(opts.platforms ?? 6, 12));
+  const b = new SceneBuilder("SINA SDK Platformer")
+    .entity("sun", [0, 20, 0], [{ kind: "light", type: "directional", energy: 0.95, shadows: true }])
+    .entity("player", [0, 1.2, 0], [{ kind: "mesh", shape: "capsule", size: [0.8, 1.8, 0.8], material: { color: [0.2, 0.5, 0.95], roughness: 0.4 } }, { kind: "character", speed: 6, jump: 9, inputPrefix: "move" }])
+    .entity("camera", [0, 6, 10], [{ kind: "camera", follow: "player", offset: [-4, 5, 9], fov: 70 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Coins", bind: "score" }]);
+  for (let i = 0; i < n; i++) {
+    const top = i * 0.8;
+    b.entity(`platform_${i}`, [i * 5, top - 0.3, 0], [{ kind: "mesh", shape: "box", size: [4.4, 0.6, 4.4], material: { color: [0.35 + 0.05 * (i % 3), 0.5, 0.7 - 0.05 * (i % 3)], roughness: 0.7 } }, { kind: "staticBody" }]);
+    if (i > 0) b.entity(`coin_${i}`, [i * 5, top + 1, 0], [{ kind: "mesh", shape: "sphere", size: [0.7, 0.7, 0.7], material: { color: [1, 0.8, 0.1], roughness: 0.2 } }, { kind: "trigger", radius: 0.8, onEnter: "collect" }]);
+  }
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
+    .rules({ winScore: n - 1, startHealth: 1, killY: -12 }).build();
 }
 
 const FA_DIGITS: Record<string, string> = { "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };

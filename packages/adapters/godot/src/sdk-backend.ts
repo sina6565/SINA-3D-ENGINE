@@ -30,6 +30,8 @@ var score := 0
 var total := 0
 var hp := 3
 var time_left := -1.0
+var ai_jump := false
+var kill_y := -1e9
 var win_score := 0
 var invuln := 0.0
 var state := "play"
@@ -66,6 +68,7 @@ func _ready() -> void:
 	var rules: Dictionary = scene.get("rules", {})
 	hp = int(rules.get("startHealth", 3))
 	time_left = float(rules.get("timeLimit", -1.0))
+	kill_y = float(rules.get("killY", -1e9))
 	_setup_input()
 	_setup_environment()
 	for e in scene["entities"]:
@@ -315,7 +318,7 @@ func _autopilot() -> void:
 		var dist := off.length()
 		if dist < 6.0 and dist > 0.01:
 			dir += off.normalized() * (6.0 - dist) * 0.6
-	for s in solids:
+	for s in (solids if kill_y < -1e8 else []):
 		var off2: Vector3 = player.position - (s as Node3D).position
 		off2.y = 0.0
 		var d2 := off2.length()
@@ -323,6 +326,7 @@ func _autopilot() -> void:
 			dir += off2.normalized() * (3.6 - d2) * 1.2
 			dir += Vector3(-off2.z, 0, off2.x).normalized() * (3.6 - d2) * 0.9
 	ai_dir = dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
+	ai_jump = target.y - player.position.y > 0.5
 
 func _physics_process(delta: float) -> void:
 	frames += 1
@@ -334,6 +338,7 @@ func _physics_process(delta: float) -> void:
 		_check_collect()
 		_check_damage(delta)
 		_tick_timer(delta)
+		_check_fall()
 	if state != "play" and InputMap.has_action("restart") and Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 	_update_camera(delta)
@@ -345,6 +350,7 @@ func _move_player(delta: float) -> void:
 	var want_jump := false
 	if autotest:
 		dir = ai_dir
+		want_jump = ai_jump
 	else:
 		var l := player_prefix + "_left"
 		var r := player_prefix + "_right"
@@ -388,6 +394,12 @@ func _check_collect() -> void:
 			if score >= win_score:
 				state = "win"
 			_refresh_hud()
+
+func _check_fall() -> void:
+	if player.position.y < kill_y:
+		state = "lose"
+		print("SINA_EVENT fell")
+		_refresh_hud()
 
 func _tick_timer(delta: float) -> void:
 	if time_left < 0.0 or state != "play":

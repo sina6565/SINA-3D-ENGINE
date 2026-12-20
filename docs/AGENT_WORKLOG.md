@@ -230,3 +230,9 @@ Verified: typecheck pass; npm test 77/77 x2, 0 skipped; example exit 0.
 Branch feat/sdk-time-limit off main 2067370. SDK Rules.timeLimit (seconds; lose when it expires), tool schema updated, hudLabel bind "timer" now live. Godot runtime: countdown + SINA_EVENT timeout; Unity GameManager.Update countdown; Unreal GameMode Tick countdown (Unity/Unreal not compiled in real editors). New real-Godot test: timeLimit 0.5s -> autotest fails with timeout event.
 Verified (Godot 4.8): typecheck pass; npm test 78/78, 0 skipped; example exit 0.
 **Next executable task.** runner3d/platformer genres on the SDK; LLM planner emitting SceneDef; animation.
+
+## Cycle 29 — SDK platformer sample + killY rule (2026-12-20)
+
+Branch feat/sdk-platformer off main 2e5d657. SDK: platformerSample (staircase of floating platforms, jump + coins), Rules.killY, new capability rules.killplane (godot emulated; unity/unreal honestly unsupported -> validateScene errors). Godot runtime: fall check (SINA_EVENT fell), autopilot jumps toward higher targets, pillar avoidance disabled in killY scenes. New real-Godot test passes the autotest (autotest PASS). Screenshot /workspace/work/out/sdk-platformer.png.
+Verified (Godot 4.8): typecheck pass; npm test 79/79 x3, 0 skipped; example exit 0.
+**Next executable task.** Unity/Unreal killplane codegen; runner3d genre on SDK; LLM planner emitting SceneDef; animation.
