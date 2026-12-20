@@ -13,6 +13,10 @@ const esc = (s: string): string => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
 const ident = (s: string): string => s.replace(/[^A-Za-z0-9_]/g, "_");
 const comp = <K extends Component["kind"]>(e: EntityDef, k: K) => e.components.find((c) => c.kind === k) as Extract<Component, { kind: K }> | undefined;
 
+const unityKey = (k: string): string => ({ Enter: "Return", Left: "LeftArrow", Right: "RightArrow", Up: "UpArrow", Down: "DownArrow" } as Record<string, string>)[k] ?? (k.length === 1 && /[0-9]/.test(k) ? `Alpha${k}` : k);
+const unrealKey = (k: string): string => ({ Left: "Left", Right: "Right", Up: "Up", Down: "Down" } as Record<string, string>)[k] ?? k;
+const actionKeys = (scene: SceneDef, name: string): string[] => scene.actions.find((a) => a.name === name)?.keys ?? [];
+
 function check(scene: SceneDef, backend: "unity" | "unreal"): Diagnostic[] {
   const d = validateScene(scene, backend);
   if (d.some((x) => x.severity === "error")) throw new SdkCodegenRejected(backend, d);
@@ -39,6 +43,7 @@ namespace Sina
             var move = new Vector3(h, 0, v).normalized * speed;
             if (cc.isGrounded) { vy = -1f; if (Input.GetKeyDown(KeyCode.Space)) vy = jump; } else vy += Physics.gravity.y * Time.deltaTime;
             move.y = vy;
+            if (h != 0f || v != 0f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(new Vector3(h, 0, v)), 12f * Time.deltaTime);
             cc.Move(move * Time.deltaTime);
         }
     }
@@ -61,6 +66,34 @@ namespace Sina
         static AudioClip Tone(float hz, float dur) { int n = (int)(44100 * dur); var d = new float[n]; for (int i = 0; i < n; i++) d[i] = Mathf.Sin(2f * Mathf.PI * hz * i / 44100f) * 0.3f * (1f - (float)i / n); var c = AudioClip.Create("sina_sfx", n, 1, 44100, false); c.SetData(d, 0); return c; }
         public static void Play(string ev) { float hz = ev == "collect" ? 880f : ev == "hit" ? 220f : ev == "win" ? 1320f : 110f; AudioSource.PlayClipAtPoint(Tone(hz, ev == "win" || ev == "lose" ? 0.5f : 0.15f), Vector3.zero); }
     }
+    public class SinaTarget : MonoBehaviour { public int hp = 1; }
+    // Hitscan weapon: fires along the player's facing; hits the first SinaTarget within range and aimed within 1.1 m of the line.
+    public class SinaWeapon : MonoBehaviour
+    {
+        public KeyCode[] keys; public float damage = 1f, range = 30f, cooldown = 0.3f; float cd;
+        void Update()
+        {
+            cd = Mathf.Max(0f, cd - Time.deltaTime);
+            var want = false; foreach (var k in keys) if (Input.GetKey(k)) want = true;
+            if (!want || cd > 0f || SinaGameManager.Instance.state != "playing") return;
+            cd = cooldown;
+            var fwd = transform.forward; fwd.y = 0f; fwd.Normalize();
+            SinaTarget best = null; float bestAlong = range;
+            foreach (var t in Object.FindObjectsOfType<SinaTarget>())
+            {
+                var off = t.transform.position - transform.position; off.y = 0f;
+                var along = Vector3.Dot(off, fwd);
+                if (along <= 0f || along > bestAlong) continue;
+                if ((off - fwd * along).magnitude < 1.1f) { best = t; bestAlong = along; }
+            }
+            var a = transform.position + Vector3.up * 0.9f + fwd * 0.8f;
+            Debug.DrawLine(a, transform.position + Vector3.up * 0.9f + fwd * bestAlong, Color.yellow, 0.1f);
+            if (best == null) return;
+            best.hp -= (int)damage; SinaSfxHit();
+            if (best.hp <= 0) { Destroy(best.gameObject); SinaGameManager.Instance.Collect(); }
+        }
+        void SinaSfxHit() { SinaGameManager.Instance.PlayHit(); }
+    }
     public class SinaCollectible : MonoBehaviour { public bool damage; }
 
     public class SinaGameManager : MonoBehaviour
@@ -70,6 +103,7 @@ namespace Sina
         public readonly List<(string text, string bind)> labels = new List<(string, string)>();
         public static SinaGameManager Instance;
         void Awake() { Instance = this; }
+        public void PlayHit() { Sfx("hit"); }
         public void Collect() { if (state != "playing") return; score++; Sfx("collect"); if (winScore > 0 && score >= winScore) { state = "won"; Sfx("win"); } }
         public void Hit() { if (state != "playing") return; health--; Sfx("hit"); if (health <= 0) { state = "lost"; Sfx("lose"); } }
         void Update() { if (state != "playing") return; if (player != null && player.position.y < killY) { state = "lost"; Sfx("lose"); return; } if (timeLeft < 0f) return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) { state = "lost"; Sfx("lose"); } }
@@ -94,6 +128,7 @@ namespace Sina
 }
 `;
 
+const unityKeysFor = new Map<string, string[]>();
 function unityEntity(e: EntityDef): string {
   const lines: string[] = [];
   const v = e.id;
@@ -128,6 +163,12 @@ function unityEntity(e: EntityDef): string {
       case "hudLabel":
         lines.push(`          gm.labels.Add(("${esc(c.text)}", "${c.bind ?? ""}"));`);
         break;
+      case "weapon":
+        lines.push(`          { var w = go.AddComponent<SinaWeapon>(); w.damage = ${f(c.damage)}f; w.range = ${f(c.range)}f; w.cooldown = ${f(c.cooldown)}f; w.keys = new KeyCode[] { ${(unityKeysFor.get(c.action) ?? []).map((k) => `KeyCode.${unityKey(k)}`).join(", ")} }; }`);
+        break;
+      case "destructible":
+        lines.push(`          go.AddComponent<SinaTarget>().hp = ${c.hp};`);
+        break;
       case "animate":
         lines.push(`          { var an = go.AddComponent<SinaAnimate>(); an.spin = ${f(c.spin ?? 0)}f; an.amp = ${f(c.bobAmplitude ?? 0)}f; an.speed = ${f(c.bobSpeed ?? 2)}f; }`);
         break;
@@ -146,6 +187,7 @@ function unityEntity(e: EntityDef): string {
 
 export function generateUnityProject(scene: SceneDef): CodegenResult {
   const diagnostics = check(scene, "unity");
+  unityKeysFor.clear(); for (const a of scene.actions) unityKeysFor.set(a.name, a.keys);
   const cls = ident(scene.name);
   const playerId = scene.entities.find((e) => comp(e, "character"))?.id;
   const needsContact = scene.entities.some((e) => comp(e, "enemyChase"));
@@ -183,6 +225,7 @@ ${playerId ? `            gm.player = byId["${esc(playerId)}"].transform;\n` : "
 
 /* ----------------------------- Unreal (C++) ----------------------------- */
 
+const unrealKeysFor = new Map<string, string[]>();
 function unrealSpawn(e: EntityDef): string {
   const mesh = comp(e, "mesh");
   const shape = mesh ? ({ box: "Cube", sphere: "Sphere", capsule: "Cylinder", plane: "Plane", cylinder: "Cylinder" } as const)[mesh.shape] : "";
@@ -198,6 +241,8 @@ function unrealSpawn(e: EntityDef): string {
     if (c.kind === "light") rows.push(`      E.bSun = true; E.Energy = ${f(c.energy)};`);
     if (c.kind === "camera") rows.push(`      E.bCamera = true; E.Offset = FVector(${f((c.offset?.[2] ?? 8) * 100)}, 0, ${f((c.offset?.[1] ?? 5) * 100)});`);
     if (c.kind === "animate") rows.push(`      E.SpinDeg = ${f(c.spin ?? 0)}; E.BobAmp = ${f((c.bobAmplitude ?? 0) * 100)}; E.BobSpeed = ${f(c.bobSpeed ?? 2)};`);
+    if (c.kind === "weapon") rows.push(`      E.bWeapon = true; E.Damage = ${f(c.damage)}; E.Range = ${f(c.range * 100)}; E.Cooldown = ${f(c.cooldown)};${unrealKeysFor.get(c.action)?.map((k) => ` E.FireKeys.Add(EKeys::${unrealKey(k)});`).join("") ?? ""}`);
+    if (c.kind === "destructible") rows.push(`      E.bTarget = true; E.Hp = ${c.hp};`);
     if (c.kind === "hudLabel") rows.push(`      Labels.Add({TEXT("${esc(c.text)}"), TEXT("${c.bind ?? ""}")});`);
     if (c.kind === "sfx") rows.push(`      SfxEvents.Add(TEXT("${c.event}"));`);
   }
@@ -207,6 +252,7 @@ function unrealSpawn(e: EntityDef): string {
 
 export function generateUnrealProject(scene: SceneDef): CodegenResult {
   const diagnostics = check(scene, "unreal");
+  unrealKeysFor.clear(); for (const a of scene.actions) unrealKeysFor.set(a.name, a.keys);
   const mod = "SinaGame";
   const header = `#pragma once
 #include "CoreMinimal.h"
@@ -218,6 +264,7 @@ export function generateUnrealProject(scene: SceneDef): CodegenResult {
 struct FSinaEntity {
   FString Id, Mesh; FVector Pos = FVector::ZeroVector, Size = FVector::OneVector, Offset = FVector::ZeroVector;
   FLinearColor Color = FLinearColor::White; float Speed = 0, Jump = 0, Radius = 0, Energy = 1, SpinDeg = 0, BobAmp = 0, BobSpeed = 2;
+  bool bTarget = false, bWeapon = false; int32 Hp = 1; float Damage = 1, Range = 0, Cooldown = 0.3f; TArray<FKey> FireKeys;
   bool bStatic = false, bPlayer = false, bTrigger = false, bDamage = false, bChaser = false, bSun = false, bCamera = false;
 };
 struct FSinaLabel { FString Text, Bind; };
@@ -239,6 +286,9 @@ public:
 private:
   TArray<FSinaEntity> Entities;
   TMap<FString, AActor*> Actors;
+  TMap<FString, int32> TargetHp;
+  float FireCd = 0.f; FVector Facing = FVector::ForwardVector;
+  void TickWeapon(float Dt, AActor* Player, APlayerController* PC);
   void BuildScene();
 };
 
@@ -289,6 +339,32 @@ ${scene.entities.map(unrealSpawn).join("\n")}
     if (M) A->GetStaticMeshComponent()->SetStaticMesh(M);
     A->SetActorScale3D(E.Size);
     Actors.Add(E.Id, A);
+    if (E.bTarget) TargetHp.Add(E.Id, E.Hp);
+  }
+}
+
+// Hitscan: first target within range and within 110 cm of the facing line takes damage; destroyed targets score.
+void ASinaGameMode::TickWeapon(float Dt, AActor* Player, APlayerController* PC) {
+  FireCd = FMath::Max(0.f, FireCd - Dt);
+  for (const FSinaEntity& W : Entities) {
+    if (!W.bWeapon || FireCd > 0.f) continue;
+    bool bWant = false; for (const FKey& K : W.FireKeys) bWant |= PC->IsInputKeyDown(K);
+    if (!bWant) continue;
+    FireCd = W.Cooldown;
+    FString BestId; float BestAlong = W.Range;
+    for (auto& Pair : TargetHp) {
+      AActor** T = Actors.Find(Pair.Key); if (!T || !IsValid(*T)) continue;
+      FVector Off = (*T)->GetActorLocation() - Player->GetActorLocation(); Off.Z = 0;
+      const float Along = FVector::DotProduct(Off, Facing);
+      if (Along <= 0.f || Along > BestAlong) continue;
+      if ((Off - Facing * Along).Size() < 110.f) { BestId = Pair.Key; BestAlong = Along; }
+    }
+    if (BestId.IsEmpty()) continue;
+    int32& Hp = TargetHp[BestId]; Hp -= (int32)W.Damage; PlaySfx(TEXT("hit"));
+    if (Hp <= 0) {
+      Actors[BestId]->Destroy(); TargetHp.Remove(BestId); PlaySfx(TEXT("collect"));
+      if (++Score >= WinScore && WinScore > 0) { State = TEXT("won"); PlaySfx(TEXT("win")); }
+    }
   }
 }
 
@@ -304,6 +380,8 @@ void ASinaGameMode::Tick(float Dt) {
   if (PC) {
     FVector In(PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A), 0);
     (*P)->AddActorWorldOffset(In.GetSafeNormal() * 600.f * Dt, true);
+    if (!In.IsNearlyZero()) Facing = In.GetSafeNormal();
+    TickWeapon(Dt, *P, PC);
     PC->SetViewTargetWithBlend(*P, 0.f);
   }
   for (const FSinaEntity& E : Entities) {

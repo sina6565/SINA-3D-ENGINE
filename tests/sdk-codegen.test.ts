@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SceneBuilder, arenaSample, platformerSample } from "@sina/engine";
+import { SceneBuilder, arenaSample, platformerSample, shooterSample } from "@sina/engine";
 import { SdkCodegenRejected, generateUnityProject, generateUnrealProject } from "@sina/adapter-engine-export";
 const g = (r: { files: Record<string, string> }, k: string): string => { const v = r.files[k]; assert.ok(v, k); return v; };
 
@@ -69,4 +69,22 @@ test("unreal codegen wires sfx events into the game mode", async () => {
   assert.match(all, /USoundWaveProcedural/);
   assert.match(all, /SfxEvents\.Add\(TEXT\(\\"collect\\"\)\)/);
   assert.match(all, /PlaySfx\(TEXT\(\\"win\\"\)\)/);
+});
+
+test("shooter hitscan weapon is generated for unity and unreal", () => {
+  const sc = shooterSample();
+  const u = generateUnityProject(sc);
+  const boot = g(u, "Assets/Sina/Scripts/SinaBootstrap.cs");
+  assert.match(boot, /AddComponent<SinaWeapon>/);
+  assert.match(boot, /KeyCode\.F, KeyCode\.Return/);
+  assert.match(boot, /AddComponent<SinaTarget>\(\)\.hp = 2/);
+  assert.ok(g(u, "Assets/Sina/Scripts/SinaRuntime.cs").includes("class SinaWeapon"));
+  const r = generateUnrealProject(sc);
+  const cpp = g(r, "Source/SinaGame/SinaGameMode.cpp");
+  assert.match(cpp, /E\.bWeapon = true/);
+  assert.match(cpp, /EKeys::F/);
+  assert.match(cpp, /EKeys::Enter/);
+  assert.match(cpp, /TickWeapon/);
+  for (const k of ["Source/SinaGame/SinaGameMode.cpp", "Source/SinaGame/SinaGameMode.h"]) assert.equal(g(r, k).split("{").length, g(r, k).split("}").length, k);
+  assert.equal(boot.split("{").length, boot.split("}").length);
 });

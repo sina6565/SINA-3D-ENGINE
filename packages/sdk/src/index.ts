@@ -88,7 +88,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
   unity: manifest("unity", "6 LTS (C# codegen, not executed)", {
-    "combat.hitscan": { level: "unsupported", note: "weapon/destructible codegen not written yet" },
+    "combat.hitscan": { level: "emulated", note: "SinaWeapon/SinaTarget MonoBehaviours, facing-line hitscan (not compiled in editor)" },
     "camera.follow": { level: "emulated", note: "MonoBehaviour" },
     "rules.collect": { level: "emulated", note: "trigger collider + MonoBehaviour" },
     "rules.enemy.chase": { level: "emulated", note: "MonoBehaviour steering" },
@@ -100,7 +100,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "audio.sfx": { level: "emulated", note: "procedural AudioClip.Create tones via SinaSfx (not compiled in editor)" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
-    "combat.hitscan": { level: "unsupported", note: "weapon/destructible codegen not written yet" },
+    "combat.hitscan": { level: "emulated", note: "C++ GameMode TickWeapon facing-line hitscan (not compiled in editor)" },
     "camera.follow": { level: "emulated", note: "SpringArm + ACharacter" },
     "rules.collect": { level: "emulated", note: "overlap component in C++" },
     "rules.enemy.chase": { level: "emulated", note: "C++ tick steering" },
