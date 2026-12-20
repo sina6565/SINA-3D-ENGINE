@@ -29,6 +29,7 @@ var frames := 0
 var score := 0
 var total := 0
 var hp := 3
+var time_left := -1.0
 var win_score := 0
 var invuln := 0.0
 var state := "play"
@@ -64,6 +65,7 @@ func _ready() -> void:
 	shot_path = OS.get_environment("SINA_SHOT")
 	var rules: Dictionary = scene.get("rules", {})
 	hp = int(rules.get("startHealth", 3))
+	time_left = float(rules.get("timeLimit", -1.0))
 	_setup_input()
 	_setup_environment()
 	for e in scene["entities"]:
@@ -285,6 +287,7 @@ func _refresh_hud() -> void:
 		match h.get("bind", ""):
 			"score": text = "%s %d / %d" % [text, score, total]
 			"health": text = "%s %d" % [text, hp]
+			"timer": text = "%s %d" % [text, int(ceil(maxf(time_left, 0.0)))]
 		(h["label"] as Label).text = text
 	hud_msg.text = "YOU WIN!" if state == "win" else ("GAME OVER" if state == "lose" else "")
 
@@ -330,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		_move_enemies(delta)
 		_check_collect()
 		_check_damage(delta)
+		_tick_timer(delta)
 	if state != "play" and InputMap.has_action("restart") and Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 	_update_camera(delta)
@@ -384,6 +388,15 @@ func _check_collect() -> void:
 			if score >= win_score:
 				state = "win"
 			_refresh_hud()
+
+func _tick_timer(delta: float) -> void:
+	if time_left < 0.0 or state != "play":
+		return
+	time_left = maxf(0.0, time_left - delta)
+	if time_left <= 0.0:
+		state = "lose"
+		print("SINA_EVENT timeout")
+	_refresh_hud()
 
 func _check_damage(delta: float) -> void:
 	invuln = maxf(0.0, invuln - delta)

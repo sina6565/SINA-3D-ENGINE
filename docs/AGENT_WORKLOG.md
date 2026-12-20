@@ -224,3 +224,9 @@ Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 77/77 x3 runs, 
 Branch feat/sdk-visual-polish off main 23145b8. Generic Godot runtime: triplanar noise detail texture on all materials, fog, glow/bloom, emissive for glossy (roughness<0.3) materials. No SDK API change. Screenshot /workspace/work/out/sdk-arena-polish.png (real Godot 4.8 via xvfb).
 Verified: typecheck pass; npm test 77/77 x2, 0 skipped; example exit 0.
 **Next executable task.** runner3d/platformer genres on the SDK; LLM planner emitting SceneDef; animation.
+
+## Cycle 28 — SDK timeLimit rule (2026-12-20)
+
+Branch feat/sdk-time-limit off main 2067370. SDK Rules.timeLimit (seconds; lose when it expires), tool schema updated, hudLabel bind "timer" now live. Godot runtime: countdown + SINA_EVENT timeout; Unity GameManager.Update countdown; Unreal GameMode Tick countdown (Unity/Unreal not compiled in real editors). New real-Godot test: timeLimit 0.5s -> autotest fails with timeout event.
+Verified (Godot 4.8): typecheck pass; npm test 78/78, 0 skipped; example exit 0.
+**Next executable task.** runner3d/platformer genres on the SDK; LLM planner emitting SceneDef; animation.

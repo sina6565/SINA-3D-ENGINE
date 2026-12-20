@@ -27,7 +27,7 @@ export type Component =
 
 export interface EntityDef { id: string; position: Vec3; rotation?: Vec3; scale?: Vec3; components: Component[] }
 export interface InputAction { name: string; keys: string[] }
-export interface Rules { winScore?: number; startHealth?: number }
+export interface Rules { winScore?: number; startHealth?: number; /** seconds; the player loses when it runs out */ timeLimit?: number }
 export interface SceneDef { name: string; entities: EntityDef[]; actions: InputAction[]; rules: Rules }
 
 export function capabilityOf(c: Component): Capability {
@@ -55,7 +55,7 @@ export function requiredCapabilities(s: SceneDef): Set<Capability> {
     if (c.kind === "light" && c.shadows) r.add("light.shadows");
   }
   if (s.actions.length) r.add("input.action");
-  if (s.rules.winScore !== undefined || s.rules.startHealth !== undefined) r.add("rules.winlose");
+  if (s.rules.winScore !== undefined || s.rules.startHealth !== undefined || s.rules.timeLimit !== undefined) r.add("rules.winlose");
   return r;
 }
 
@@ -137,7 +137,7 @@ export const OPERATIONS = [
   { name: "sina.scene.create", description: "Create an empty scene", props: { name: { type: "string" } }, required: ["name"] },
   { name: "sina.entity.add", description: "Add an entity with components", props: { id: { type: "string" }, position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 }, components: { type: "array", items: { type: "object" } } }, required: ["id", "position", "components"] },
   { name: "sina.input.bind", description: "Bind an input action to keys", props: { name: { type: "string" }, keys: { type: "array", items: { type: "string" } } }, required: ["name", "keys"] },
-  { name: "sina.rules.set", description: "Set win score / start health", props: { winScore: { type: "integer" }, startHealth: { type: "integer" } }, required: [] },
+  { name: "sina.rules.set", description: "Set win score / start health / time limit (seconds)", props: { winScore: { type: "integer" }, startHealth: { type: "integer" }, timeLimit: { type: "number", minimum: 1 } }, required: [] },
   { name: "sina.scene.validate", description: "Validate scene against a backend capability manifest", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
   { name: "sina.project.export", description: "Generate an engine project from the scene", props: { backend: { enum: ["godot", "unity", "unreal"] } }, required: ["backend"] },
 ] as const;

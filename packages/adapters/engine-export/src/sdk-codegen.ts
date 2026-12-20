@@ -59,16 +59,17 @@ namespace Sina
 
     public class SinaGameManager : MonoBehaviour
     {
-        public int winScore; public int health = 3; public int score; public string state = "playing";
+        public int winScore; public int health = 3; public int score; public string state = "playing"; public float timeLeft = -1f;
         public readonly List<(string text, string bind)> labels = new List<(string, string)>();
         public static SinaGameManager Instance;
         void Awake() { Instance = this; }
         public void Collect() { if (state != "playing") return; score++; if (winScore > 0 && score >= winScore) state = "won"; }
         public void Hit() { if (state != "playing") return; health--; if (health <= 0) state = "lost"; }
+        void Update() { if (timeLeft < 0f || state != "playing") return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) state = "lost"; }
         void OnGUI()
         {
             int y = 10;
-            foreach (var l in labels) { var val = l.bind == "score" ? score.ToString() : l.bind == "health" ? health.ToString() : ""; GUI.Label(new Rect(10, y, 300, 24), l.text + ": " + val); y += 24; }
+            foreach (var l in labels) { var val = l.bind == "score" ? score.ToString() : l.bind == "health" ? health.ToString() : l.bind == "timer" ? Mathf.CeilToInt(timeLeft).ToString() : ""; GUI.Label(new Rect(10, y, 300, 24), l.text + ": " + val); y += 24; }
             if (state != "playing") GUI.Label(new Rect(10, y, 300, 24), state == "won" ? "YOU WIN" : "GAME OVER");
         }
     }
@@ -148,7 +149,7 @@ namespace Sina
             var follows = new List<(SinaFollowCamera, string)>();
             var chasers = new List<(SinaChaser, string)>();
             var gmGo = new GameObject("SinaGameManager"); var gm = gmGo.AddComponent<SinaGameManager>();
-            gm.winScore = ${scene.rules.winScore ?? 0}; gm.health = ${scene.rules.startHealth ?? 3};
+            gm.winScore = ${scene.rules.winScore ?? 0}; gm.health = ${scene.rules.startHealth ?? 3}; gm.timeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;
 ${scene.entities.map(unityEntity).join("\n")}
             foreach (var (fc, id) in follows) fc.target = byId[id].transform;
             foreach (var (ch, id) in chasers) ch.target = byId[id].transform;${needsContact ? "\n            // enemy contact damage: enemies are plain colliders; see SinaPlayerSensor for triggers" : ""}
@@ -213,6 +214,7 @@ public:
   virtual void BeginPlay() override;
   virtual void Tick(float Dt) override;
   int32 Score = 0, Health = ${scene.rules.startHealth ?? 3}, WinScore = ${scene.rules.winScore ?? 0};
+  float TimeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;
   FString State = TEXT("playing");
   TArray<FSinaLabel> Labels;
 private:
@@ -259,6 +261,7 @@ ${scene.entities.map(unrealSpawn).join("\n")}
 void ASinaGameMode::Tick(float Dt) {
   Super::Tick(Dt);
   if (State != TEXT("playing")) return;
+  if (TimeLeft >= 0.f) { TimeLeft = FMath::Max(0.f, TimeLeft - Dt); if (TimeLeft <= 0.f) { State = TEXT("lost"); return; } }
   AActor** P = nullptr;
   for (const FSinaEntity& E : Entities) if (E.bPlayer) P = Actors.Find(E.Id);
   if (!P) return;
@@ -283,7 +286,7 @@ void ASinaHUD::DrawHUD() {
   ASinaGameMode* G = GetWorld()->GetAuthGameMode<ASinaGameMode>();
   if (!G) return;
   float Y = 20;
-  for (const FSinaLabel& L : G->Labels) { int32 V = L.Bind == TEXT("score") ? G->Score : G->Health; DrawText(FString::Printf(TEXT("%s: %d"), *L.Text, V), FColor::White, 20, Y); Y += 24; }
+  for (const FSinaLabel& L : G->Labels) { int32 V = L.Bind == TEXT("score") ? G->Score : L.Bind == TEXT("timer") ? FMath::CeilToInt(G->TimeLeft) : G->Health; DrawText(FString::Printf(TEXT("%s: %d"), *L.Text, V), FColor::White, 20, Y); Y += 24; }
   if (G->State != TEXT("playing")) DrawText(G->State == TEXT("won") ? TEXT("YOU WIN") : TEXT("GAME OVER"), FColor::Yellow, 20, Y);
 }
 `;
