@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SceneBuilder, arenaSample } from "@sina/engine";
+import { SceneBuilder, arenaSample, platformerSample } from "@sina/engine";
 import { SdkCodegenRejected, generateUnityProject, generateUnrealProject } from "@sina/adapter-engine-export";
 const g = (r: { files: Record<string, string> }, k: string): string => { const v = r.files[k]; assert.ok(v, k); return v; };
 
@@ -30,4 +30,15 @@ test("codegen honestly rejects unsupported capabilities and bad references", () 
   const fx = new SceneBuilder("fx").entity("p", [0, 0, 0], [{ kind: "particles", preset: "dust" }]).build();
   assert.doesNotThrow(() => generateUnityProject(fx));
   assert.throws(() => generateUnrealProject(fx), /particles/);
+});
+
+test("platformer killY is generated for unity and unreal", () => {
+  const sc = platformerSample();
+  const boot = g(generateUnityProject(sc), "Assets/Sina/Scripts/SinaBootstrap.cs");
+  assert.ok(boot.includes("gm.killY = -12.0f"));
+  assert.ok(boot.includes("gm.player = byId["));
+  assert.ok(g(generateUnityProject(sc), "Assets/Sina/Scripts/SinaRuntime.cs").includes("player.position.y < killY"));
+  const u = generateUnrealProject(sc);
+  assert.ok(g(u, "Source/SinaGame/SinaGameMode.h").includes("KillZ = -1200.0f"));
+  assert.ok(g(u, "Source/SinaGame/SinaGameMode.cpp").includes("Z < KillZ"));
 });

@@ -236,3 +236,9 @@ Verified (Godot 4.8): typecheck pass; npm test 78/78, 0 skipped; example exit 0.
 Branch feat/sdk-platformer off main 2e5d657. SDK: platformerSample (staircase of floating platforms, jump + coins), Rules.killY, new capability rules.killplane (godot emulated; unity/unreal honestly unsupported -> validateScene errors). Godot runtime: fall check (SINA_EVENT fell), autopilot jumps toward higher targets, pillar avoidance disabled in killY scenes. New real-Godot test passes the autotest (autotest PASS). Screenshot /workspace/work/out/sdk-platformer.png.
 Verified (Godot 4.8): typecheck pass; npm test 79/79 x3, 0 skipped; example exit 0.
 **Next executable task.** Unity/Unreal killplane codegen; runner3d genre on SDK; LLM planner emitting SceneDef; animation.
+
+## Cycle 30 — Unity/Unreal killplane codegen (2026-12-20)
+
+Branch feat/sdk-killplane-codegen off main 47a9dee. Unity: SinaGameManager.killY + player transform check; Unreal: KillZ (cm) check in GameMode Tick. Manifest rules.killplane is now emulated on unity/unreal (was unsupported); platformerSample validates on all three backends. Not compiled in real Unity/Unreal editors. New codegen test.
+Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 80/80, 0 skipped; example exit 0.
+**Next executable task.** runner3d genre on SDK; LLM planner emitting SceneDef; animation.

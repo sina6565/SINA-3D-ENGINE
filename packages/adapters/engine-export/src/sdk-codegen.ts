@@ -59,13 +59,13 @@ namespace Sina
 
     public class SinaGameManager : MonoBehaviour
     {
-        public int winScore; public int health = 3; public int score; public string state = "playing"; public float timeLeft = -1f;
+        public int winScore; public int health = 3; public int score; public string state = "playing"; public float timeLeft = -1f; public float killY = float.NegativeInfinity; public Transform player;
         public readonly List<(string text, string bind)> labels = new List<(string, string)>();
         public static SinaGameManager Instance;
         void Awake() { Instance = this; }
         public void Collect() { if (state != "playing") return; score++; if (winScore > 0 && score >= winScore) state = "won"; }
         public void Hit() { if (state != "playing") return; health--; if (health <= 0) state = "lost"; }
-        void Update() { if (timeLeft < 0f || state != "playing") return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) state = "lost"; }
+        void Update() { if (state != "playing") return; if (player != null && player.position.y < killY) { state = "lost"; return; } if (timeLeft < 0f) return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) state = "lost"; }
         void OnGUI()
         {
             int y = 10;
@@ -134,6 +134,7 @@ function unityEntity(e: EntityDef): string {
 export function generateUnityProject(scene: SceneDef): CodegenResult {
   const diagnostics = check(scene, "unity");
   const cls = ident(scene.name);
+  const playerId = scene.entities.find((e) => comp(e, "character"))?.id;
   const needsContact = scene.entities.some((e) => comp(e, "enemyChase"));
   const boot = `using System.Collections.Generic;
 using UnityEngine;
@@ -149,9 +150,9 @@ namespace Sina
             var follows = new List<(SinaFollowCamera, string)>();
             var chasers = new List<(SinaChaser, string)>();
             var gmGo = new GameObject("SinaGameManager"); var gm = gmGo.AddComponent<SinaGameManager>();
-            gm.winScore = ${scene.rules.winScore ?? 0}; gm.health = ${scene.rules.startHealth ?? 3}; gm.timeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;
+            gm.winScore = ${scene.rules.winScore ?? 0}; gm.health = ${scene.rules.startHealth ?? 3}; gm.timeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;${scene.rules.killY !== undefined ? ` gm.killY = ${scene.rules.killY.toFixed(1)}f;` : ""}
 ${scene.entities.map(unityEntity).join("\n")}
-            foreach (var (fc, id) in follows) fc.target = byId[id].transform;
+${playerId ? `            gm.player = byId["${esc(playerId)}"].transform;\n` : ""}            foreach (var (fc, id) in follows) fc.target = byId[id].transform;
             foreach (var (ch, id) in chasers) ch.target = byId[id].transform;${needsContact ? "\n            // enemy contact damage: enemies are plain colliders; see SinaPlayerSensor for triggers" : ""}
         }
     }
@@ -215,6 +216,7 @@ public:
   virtual void Tick(float Dt) override;
   int32 Score = 0, Health = ${scene.rules.startHealth ?? 3}, WinScore = ${scene.rules.winScore ?? 0};
   float TimeLeft = ${(scene.rules.timeLimit ?? -1).toFixed(1)}f;
+  float KillZ = ${scene.rules.killY !== undefined ? (scene.rules.killY * 100).toFixed(1) + "f" : "-1e30f"}; // cm
   FString State = TEXT("playing");
   TArray<FSinaLabel> Labels;
 private:
@@ -265,6 +267,7 @@ void ASinaGameMode::Tick(float Dt) {
   AActor** P = nullptr;
   for (const FSinaEntity& E : Entities) if (E.bPlayer) P = Actors.Find(E.Id);
   if (!P) return;
+  if ((*P)->GetActorLocation().Z < KillZ) { State = TEXT("lost"); return; }
   APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
   if (PC) {
     FVector In(PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A), 0);
