@@ -189,3 +189,33 @@ export function arenaSample(opts: { orbs?: number; enemies?: number } = {}): Sce
   return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
     .rules({ winScore: orbs, startHealth: 3 }).build();
 }
+
+const FA_DIGITS: Record<string, string> = { "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
+const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6 };
+
+function promptCount(text: string, nouns: string[], fallback: number): number {
+  const alt = nouns.join("|");
+  const re = new RegExp(`(\\d+|${Object.keys(WORDS).join("|")})\\s*(?:${alt})`, "iu");
+  const m = re.exec(text);
+  if (m) return Math.min(WORDS[m[1]!.toLowerCase()] ?? Number(m[1]), 20);
+  return new RegExp(alt, "iu").test(text) ? fallback : -1;
+}
+
+export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa" }; }
+
+/**
+ * Deterministic offline planner (English + Persian): prompt -> SceneDef through the SDK only.
+ * A future LLM planner must emit the same SceneDef so validation stays the gate.
+ */
+export function planSceneFromPrompt(prompt: string): PromptPlan {
+  const text = prompt.trim().replace(/[۰-۹]/g, (d) => FA_DIGITS[d]!);
+  if (!text) throw new Error("prompt must not be empty");
+  const language = /[\u0600-\u06FF]/.test(text) ? "fa" : "en";
+  const orbs = promptCount(text, ["orbs?", "coins?", "gems?", "collectibles?", "سکه", "گوی", "جواهر"], 8);
+  const enemies = promptCount(text, ["enem(?:y|ies)", "monsters?", "دشمن", "هیولا"], 3);
+  const o = orbs < 0 ? 8 : orbs;
+  const e = enemies < 0 ? 3 : enemies;
+  const scene = arenaSample({ orbs: o, enemies: e });
+  scene.name = text.slice(0, 48);
+  return { scene, intent: { orbs: o, enemies: e, language } };
+}
