@@ -199,3 +199,10 @@ Verified (SINA_GODOT_BIN=4.8): typecheck pass; npm test 65 tests, 64-65 pass. Fl
 
 Branch feat/sdk-godot-backend off main 7c2d5b0. packages/adapters/godot/src/sdk-backend.ts: writeSdkGodotProject(SceneDef) validates against the godot manifest (rejects unsupported with SdkSceneRejected), writes project.godot + scene.json + generic original runtime sina_runtime.gd (character, follow camera, light/shadows, collect triggers, chase enemies, HUD, win/lose, particles, headless autopilot with SINA_AUTOTEST_PASS genre=sdk). sdk: arenaSample() authored only via SceneBuilder; godot manifest audio.sfx now honestly unsupported. 4 new tests (tests/sdk-godot.test.ts), real Godot 4.8 autotest pass and xvfb screenshot (/workspace/work/out/sdk-arena.png).
 **Next executable task.** Unity C# and Unreal C++ codegen from SceneDef; make authoring buildGame use SDK; visual polish.
+
+## Cycle 24 — Unity C# and Unreal C++ codegen from SceneDef (2026-12-20)
+
+Branch feat/sdk-unity-unreal-codegen off main 263a2fc. packages/adapters/engine-export/src/sdk-codegen.ts: generateUnityProject (Sina runtime C#: character controller, follow camera, chaser, collectibles, game manager + OnGUI HUD, SinaBootstrap built from SceneDef) and generateUnrealProject (SinaGame module: SinaGameMode/ASinaHUD C++, .uproject, Build.cs). Both validate against the manifest first and throw SdkCodegenRejected for unsupported capabilities (rigged animation; Unreal particles). 3 new tests (tests/sdk-codegen.test.ts).
+Honest limit: output is NOT compiled or run (no Unity/Unreal editor here); tests check content and brace balance only.
+Verified (Godot 4.8, xvfb): typecheck pass; npm test 72/72, 0 skipped; example exit 0.
+**Next executable task.** authoring buildGame via SDK (prompt -> SceneDef); then visual polish and runner3d/platformer genres on the SDK.
