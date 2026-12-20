@@ -4,7 +4,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { SceneBuilder, arenaSample, withSfx, platformerSample, runnerSample, validateScene } from "@sina/engine";
+import { SceneBuilder, arenaSample, withSfx, platformerSample, runnerSample, validateScene, shooterSample, planSceneFromPrompt } from "@sina/engine";
 import { SdkSceneRejected, detectGodotBinary, runSdkAutotest, writeSdkGodotProject } from "@sina/adapter-godot";
 
 test("sdk scene writes an editor-openable godot project", async () => {
@@ -108,6 +108,19 @@ test("SDK rally sample + planner genre pass autotest on real Godot", async (t) =
   for (const be of ["godot", "unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
   if (!detectGodotBinary()) return t.skip("no Godot binary");
   const dir = await mkdtemp(join(tmpdir(), "sina-sdk-rally-"));
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout);
+});
+
+test("SDK shooter sample: weapon needs godot, unity/unreal reject honestly, autotest destroys all targets", async (t) => {
+  const scene = shooterSample();
+  assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
+  for (const be of ["unity", "unreal"] as const) assert.ok(validateScene(scene, be).some((d) => d.severity === "error" && d.capability === "combat.hitscan"), be);
+  assert.equal(planSceneFromPrompt("a third person shooter with 4 targets").intent.genre, "shooter");
+  assert.equal(planSceneFromPrompt("بازی تیراندازی").intent.genre, "shooter");
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-shooter-"));
   await writeSdkGodotProject(scene, dir);
   const r = await runSdkAutotest(dir);
   assert.equal(r.passed, true, r.run.stdout);

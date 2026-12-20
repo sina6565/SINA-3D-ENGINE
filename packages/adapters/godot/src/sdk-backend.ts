@@ -52,6 +52,9 @@ var enemies: Array = []
 var solids: Array = []
 var huds: Array = []
 var hud_msg: Label
+var targets: Array = []
+var weapon: Dictionary = {}
+var fire_cd := 0.0
 var ai_dir := Vector3.ZERO
 var ai_last_score := 0
 var ai_progress_frame := 0
@@ -75,7 +78,7 @@ func _ready() -> void:
 	_setup_environment()
 	for e in scene["entities"]:
 		_build_entity(e)
-	win_score = int(rules.get("winScore", collects.size()))
+	win_score = int(rules.get("winScore", collects.size() + targets.size()))
 	total = win_score
 	_build_sfx()
 	_build_hud()
@@ -180,6 +183,8 @@ func _build_entity(e: Dictionary) -> void:
 	var hl: Variant = _find(e, "hudLabel")
 	var pt: Variant = _find(e, "particles")
 	var an: Variant = _find(e, "animate")
+	var wp: Variant = _find(e, "weapon")
+	var ds: Variant = _find(e, "destructible")
 	var node: Node3D
 	var visual: Node3D = null
 	if ch != null:
@@ -235,6 +240,10 @@ func _build_entity(e: Dictionary) -> void:
 		player_speed = float(ch["speed"])
 		player_jump = float(ch.get("jump", 0.0))
 		player_prefix = ch["inputPrefix"]
+	if wp != null:
+		weapon = wp
+	if ds != null:
+		targets.append({"node": node, "hp": int(ds["hp"]), "alive": true})
 	if en != null:
 		enemies.append({"node": node, "target": en["target"], "speed": float(en["speed"])})
 	if tr != null:
@@ -312,8 +321,19 @@ func _autopilot() -> void:
 			if d < best:
 				best = d
 				target = (c["node"] as Node3D).position
+	if not weapon.is_empty():
+		var tb := 1e9
+		for t in targets:
+			if t["alive"]:
+				var dt := player.position.distance_to((t["node"] as Node3D).position)
+				if dt < tb:
+					tb = dt
+					target = (t["node"] as Node3D).position
+		best = tb
 	var dir := target - player.position
 	dir.y = 0.0
+	if not weapon.is_empty() and best < float(weapon["range"]) * 0.5:
+		dir = Vector3.ZERO
 	dir = dir.normalized()
 	if score != ai_last_score:
 		ai_last_score = score
@@ -345,6 +365,7 @@ func _physics_process(delta: float) -> void:
 		_move_player(delta)
 		_move_enemies(delta)
 		_check_collect()
+		_check_fire(delta)
 		_check_damage(delta)
 		_tick_timer(delta)
 		_check_fall()
@@ -405,6 +426,81 @@ func _check_collect() -> void:
 				state = "win"
 				_play_sfx("win")
 			_refresh_hud()
+
+func _check_fire(delta: float) -> void:
+	if weapon.is_empty():
+		return
+	fire_cd = maxf(0.0, fire_cd - delta)
+	var best_t: Variant = null
+	var best_d := 1e9
+	for t in targets:
+		if t["alive"]:
+			var d := player.position.distance_to((t["node"] as Node3D).position)
+			if d < best_d:
+				best_d = d
+				best_t = t
+	var want := false
+	if autotest:
+		if best_t != null and best_d <= float(weapon["range"]):
+			var to: Vector3 = (best_t["node"] as Node3D).position - player.position
+			player.rotation.y = atan2(-to.x, -to.z)
+			want = true
+	else:
+		want = InputMap.has_action(weapon["action"]) and Input.is_action_pressed(weapon["action"])
+	if not want or fire_cd > 0.0:
+		return
+	fire_cd = float(weapon["cooldown"])
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var hit: Variant = null
+	var hit_d := float(weapon["range"])
+	for t in targets:
+		if not t["alive"]:
+			continue
+		var off: Vector3 = (t["node"] as Node3D).position - player.position
+		off.y = 0.0
+		var along := off.dot(fwd)
+		if along <= 0.0 or along > hit_d:
+			continue
+		if (off - fwd * along).length() < 1.1:
+			hit = t
+			hit_d = along
+	_tracer(player.position + Vector3(0, 0.9, 0) + fwd * 0.8, player.position + Vector3(0, 0.9, 0) + fwd * hit_d)
+	if hit != null:
+		hit["hp"] -= int(weapon["damage"])
+		print("SINA_EVENT hit hp=%d" % hit["hp"])
+		_play_sfx("hit")
+		if hit["hp"] <= 0:
+			hit["alive"] = false
+			(hit["node"] as Node).queue_free()
+			score += 1
+			print("SINA_EVENT destroyed score=%d" % score)
+			_play_sfx("collect")
+			if score >= win_score:
+				state = "win"
+				_play_sfx("win")
+			_refresh_hud()
+
+func _tracer(a: Vector3, b: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.03
+	cyl.bottom_radius = 0.03
+	cyl.height = a.distance_to(b)
+	mi.mesh = cyl
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1, 0.9, 0.4)
+	m.emission_enabled = true
+	m.emission = Color(1, 0.8, 0.2)
+	m.emission_energy_multiplier = 3.0
+	mi.material_override = m
+	add_child(mi)
+	mi.position = (a + b) / 2.0
+	if a.distance_to(b) > 0.01:
+		mi.look_at_from_position((a + b) / 2.0, b, Vector3.UP)
+		mi.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+	get_tree().create_timer(0.08).timeout.connect(mi.queue_free)
 
 func _check_fall() -> void:
 	if player.position.y < kill_y:
