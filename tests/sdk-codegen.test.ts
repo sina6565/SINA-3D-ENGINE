@@ -59,3 +59,14 @@ test("unity codegen wires sfx events into the game manager", async () => {
   assert.match(all, /gm\.sfx\.Add\(\\"collect\\"\)/);
   assert.match(all, /Sfx\(\\"win\\"\)/);
 });
+
+test("unreal codegen wires sfx events into the game mode", async () => {
+  const { withSfx } = await import("@sina/engine");
+  const { generateUnrealProject } = await import("@sina/adapter-engine-export");
+  const u = generateUnrealProject(withSfx(arenaSample()));
+  const all = JSON.stringify(u.files);
+  assert.equal(u.diagnostics.filter((d) => d.severity === "error").length, 0);
+  assert.match(all, /USoundWaveProcedural/);
+  assert.match(all, /SfxEvents\.Add\(TEXT\(\\"collect\\"\)\)/);
+  assert.match(all, /PlaySfx\(TEXT\(\\"win\\"\)\)/);
+});
