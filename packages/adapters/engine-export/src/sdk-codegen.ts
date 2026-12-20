@@ -56,17 +56,23 @@ namespace Sina
     }
 
     public class SinaAnimate : MonoBehaviour { public float spin, amp, speed = 2f; Vector3 b; float ph; void Start() { b = transform.position; ph = b.x * 0.7f; } void Update() { if (spin != 0f) transform.Rotate(0f, spin * Time.deltaTime, 0f, Space.World); if (amp != 0f) { var p = transform.position; p.y = b.y + Mathf.Sin(Time.time * speed + ph) * amp; transform.position = p; } } }
+    public static class SinaSfx
+    {
+        static AudioClip Tone(float hz, float dur) { int n = (int)(44100 * dur); var d = new float[n]; for (int i = 0; i < n; i++) d[i] = Mathf.Sin(2f * Mathf.PI * hz * i / 44100f) * 0.3f * (1f - (float)i / n); var c = AudioClip.Create("sina_sfx", n, 1, 44100, false); c.SetData(d, 0); return c; }
+        public static void Play(string ev) { float hz = ev == "collect" ? 880f : ev == "hit" ? 220f : ev == "win" ? 1320f : 110f; AudioSource.PlayClipAtPoint(Tone(hz, ev == "win" || ev == "lose" ? 0.5f : 0.15f), Vector3.zero); }
+    }
     public class SinaCollectible : MonoBehaviour { public bool damage; }
 
     public class SinaGameManager : MonoBehaviour
     {
-        public int winScore; public int health = 3; public int score; public string state = "playing"; public float timeLeft = -1f; public float killY = float.NegativeInfinity; public Transform player;
+        public int winScore; public int health = 3; public int score; public string state = "playing"; public float timeLeft = -1f; public float killY = float.NegativeInfinity; public Transform player; public readonly HashSet<string> sfx = new HashSet<string>();
+        void Sfx(string ev) { if (sfx.Contains(ev)) SinaSfx.Play(ev); }
         public readonly List<(string text, string bind)> labels = new List<(string, string)>();
         public static SinaGameManager Instance;
         void Awake() { Instance = this; }
-        public void Collect() { if (state != "playing") return; score++; if (winScore > 0 && score >= winScore) state = "won"; }
-        public void Hit() { if (state != "playing") return; health--; if (health <= 0) state = "lost"; }
-        void Update() { if (state != "playing") return; if (player != null && player.position.y < killY) { state = "lost"; return; } if (timeLeft < 0f) return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) state = "lost"; }
+        public void Collect() { if (state != "playing") return; score++; Sfx("collect"); if (winScore > 0 && score >= winScore) { state = "won"; Sfx("win"); } }
+        public void Hit() { if (state != "playing") return; health--; Sfx("hit"); if (health <= 0) { state = "lost"; Sfx("lose"); } }
+        void Update() { if (state != "playing") return; if (player != null && player.position.y < killY) { state = "lost"; Sfx("lose"); return; } if (timeLeft < 0f) return; timeLeft = Mathf.Max(0f, timeLeft - Time.deltaTime); if (timeLeft <= 0f) { state = "lost"; Sfx("lose"); } }
         void OnGUI()
         {
             int y = 10;
@@ -124,6 +130,9 @@ function unityEntity(e: EntityDef): string {
         break;
       case "animate":
         lines.push(`          { var an = go.AddComponent<SinaAnimate>(); an.spin = ${f(c.spin ?? 0)}f; an.amp = ${f(c.bobAmplitude ?? 0)}f; an.speed = ${f(c.bobSpeed ?? 2)}f; }`);
+        break;
+      case "sfx":
+        lines.push(`          gm.sfx.Add("${c.event}");`);
         break;
       case "particles":
         lines.push(`          { var ps = go.AddComponent<ParticleSystem>(); var em = ps.main; em.startLifetime = 1f; }`);

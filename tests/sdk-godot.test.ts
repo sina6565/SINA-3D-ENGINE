@@ -84,10 +84,10 @@ test("SDK runner sample validates everywhere and passes autotest on real Godot",
   assert.equal(r.passed, true, r.run.stdout);
 });
 
-test("sfx is emulated on godot and honestly unsupported on unity/unreal", () => {
+test("sfx is emulated on godot/unity and honestly unsupported on unreal", () => {
   const s = withSfx(arenaSample());
-  assert.ok(validateScene(s, "godot").every((d) => d.severity !== "error"));
-  for (const b of ["unity", "unreal"] as const) assert.ok(validateScene(s, b).some((d) => d.severity === "error" && d.capability === "audio.sfx"));
+  for (const b of ["godot", "unity"] as const) assert.ok(validateScene(s, b).every((d) => d.severity !== "error"));
+  assert.ok(validateScene(s, "unreal").some((d) => d.severity === "error" && d.capability === "audio.sfx"));
 });
 
 test("sfx plays on real Godot during the autotest (skipped without binary)", async (t) => {

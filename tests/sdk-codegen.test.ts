@@ -50,3 +50,12 @@ test("procedural animation is generated for unity and unreal and in the arena sa
   assert.match(JSON.stringify(r.files), /SpinDeg = 90/);
   assert.ok(JSON.stringify(arenaSample()).includes('"animate"'));
 });
+
+test("unity codegen wires sfx events into the game manager", async () => {
+  const { withSfx } = await import("@sina/engine");
+  const u = generateUnityProject(withSfx(arenaSample()));
+  const all = JSON.stringify(u.files);
+  assert.match(all, /class SinaSfx/);
+  assert.match(all, /gm\.sfx\.Add\(\\"collect\\"\)/);
+  assert.match(all, /Sfx\(\\"win\\"\)/);
+});

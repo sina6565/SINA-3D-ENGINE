@@ -91,7 +91,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.killplane": { level: "emulated", note: "GameManager height check on player" },
     "animation.procedural": { level: "emulated", note: "SinaAnimate MonoBehaviour (spin/bob)" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
-    "audio.sfx": { level: "unsupported", note: "AudioClip generation not implemented" },
+    "audio.sfx": { level: "emulated", note: "procedural AudioClip.Create tones via SinaSfx (not compiled in editor)" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
     "camera.follow": { level: "emulated", note: "SpringArm + ACharacter" },
