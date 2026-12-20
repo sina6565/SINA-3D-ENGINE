@@ -253,3 +253,9 @@ Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 81/81, 0 skippe
 
 Branch feat/sdk-planner-genre off main 2b50281. planSceneFromPrompt now selects arena/platformer/runner from EN/FA keywords (intent.genre); counts map to platforms/coins. Verified (Godot 4.8): typecheck pass; npm test 82/82, 0 skipped; example exit 0.
 **Next executable task.** LLM planner emitting SceneDef; animation; Unity/Unreal compile verification if editors become available.
+
+## Cycle 33 — LLM planner hook (2026-12-20)
+
+Branch feat/sdk-llm-planner off main c6232ad. SDK: parseSceneDef (fenced/bare JSON, structural checks), planSceneWithLlm(prompt, llm, backend): validates against backend manifest, falls back to heuristic planner with explicit fallbackReason. 5 new tests.
+Verified (Godot 4.8): typecheck pass; npm test 87/87, 0 skipped; example exit 0.
+**Next executable task.** Wire planSceneWithLlm into authoring buildGameFromPrompt; animation; Unity/Unreal compile verification if editors become available.

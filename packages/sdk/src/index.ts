@@ -274,3 +274,57 @@ export function planSceneFromPrompt(prompt: string): PromptPlan {
   scene.name = text.slice(0, 48);
   return { scene, intent: { orbs: o, enemies: genre === "arena" ? e : 0, language, genre } };
 }
+
+// ---- LLM planner hook -------------------------------------------------------
+export type SceneLlm = (request: { system: string; prompt: string; toolSchema: ReturnType<typeof generateToolSchema> }) => Promise<string>;
+export interface LlmPlanResult { scene: SceneDef; source: "llm" | "heuristic"; diagnostics: Diagnostic[]; fallbackReason?: string }
+
+function extractJsonObject(text: string): unknown {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
+  const body = fenced ? fenced[1]! : text;
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("no JSON object in LLM output");
+  return JSON.parse(body.slice(start, end + 1));
+}
+
+/** Parses and structurally checks an LLM-emitted SceneDef; throws on malformed shape. */
+export function parseSceneDef(text: string): SceneDef {
+  const raw = extractJsonObject(text) as Partial<SceneDef> | null;
+  if (!raw || typeof raw !== "object") throw new Error("LLM output is not an object");
+  if (typeof raw.name !== "string" || !raw.name) throw new Error("scene.name missing");
+  if (!Array.isArray(raw.entities) || raw.entities.length === 0) throw new Error("scene.entities missing");
+  const ids = new Set<string>();
+  for (const e of raw.entities) {
+    if (!e || typeof e.id !== "string" || !e.id) throw new Error("entity without id");
+    if (ids.has(e.id)) throw new Error(`duplicate entity id ${e.id}`);
+    ids.add(e.id);
+    if (!Array.isArray(e.position) || e.position.length !== 3 || e.position.some((n) => typeof n !== "number" || !Number.isFinite(n))) throw new Error(`entity ${e.id}: bad position`);
+    if (!Array.isArray(e.components)) throw new Error(`entity ${e.id}: components missing`);
+    for (const c of e.components) { try { capabilityOf(c as Component); } catch { throw new Error(`entity ${e.id}: unknown component`); } }
+  }
+  return { name: raw.name, entities: raw.entities as EntityDef[], actions: Array.isArray(raw.actions) ? raw.actions : [], rules: raw.rules && typeof raw.rules === "object" ? raw.rules : {} };
+}
+
+/**
+ * Asks an LLM for a SceneDef; if it fails, is malformed, or the scene has
+ * capability errors on the target backend, falls back to the heuristic planner
+ * and says why (never silently).
+ */
+export async function planSceneWithLlm(prompt: string, llm: SceneLlm, backend: BackendManifest["backend"] = "godot"): Promise<LlmPlanResult> {
+  const fallback = (reason: string): LlmPlanResult => {
+    const scene = planSceneFromPrompt(prompt).scene;
+    return { scene, source: "heuristic", diagnostics: validateScene(scene, backend), fallbackReason: reason };
+  };
+  if (!prompt.trim()) throw new Error("prompt must not be empty");
+  let scene: SceneDef;
+  try {
+    const out = await llm({ system: "Return ONE JSON SceneDef {name,entities,actions,rules}. Use only supported components.", prompt, toolSchema: generateToolSchema() });
+    scene = parseSceneDef(out);
+  } catch (err) {
+    return fallback(`llm: ${(err as Error).message}`);
+  }
+  const diagnostics = validateScene(scene, backend);
+  if (diagnostics.some((d) => d.severity === "error")) return fallback(`llm scene rejected: ${diagnostics.filter((d) => d.severity === "error").map((d) => d.message).join("; ")}`);
+  return { scene, source: "llm", diagnostics };
+}
