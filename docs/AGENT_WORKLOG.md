@@ -301,3 +301,9 @@ Verified (Godot 4.8): typecheck pass; npm test 95/95, 0 skipped; example exit 0.
 Branch feat/sdk-hitscan-codegen off main 3f07da1. Unity: SinaWeapon/SinaTarget MonoBehaviours (player now faces movement), key mapping from scene actions. Unreal: FSinaEntity weapon/target fields + ASinaGameMode::TickWeapon. combat.hitscan now emulated on unity/unreal (not compiled in real editors). Shooter sample validates on all three backends.
 Verified (Godot 4.8): typecheck pass; npm test 96/96, 0 skipped; example exit 0.
 **Next executable task.** Compile verification if editors available; racing/physics-driven vehicle component; particles on Unreal.
+
+## Cycle 42 — Unreal particles emulation (2026-12-20)
+
+PR #25 merged at 8517679 (head 9bb6800, CI typecheck green). Unreal codegen spawns short-lived cube actors for `particles` (dust/sparkle); capability now emulated on unreal (not compiled in editor). Tests adjusted (rejection tests use skeletalAnimation).
+Verified: typecheck pass; npm test 89/89 (7 skipped: xvfb missing); example exit 0.
+**Next executable task.** Compile verification if editors available; vehicle component; reinstall xvfb via apt.
