@@ -161,6 +161,8 @@ export function applyToolCall(b: SceneBuilder, name: string, args: Record<string
 }
 
 /** Reference sample authored ONLY through the SDK: third-person collect-and-evade arena. */
+const ARENA_PILLARS: readonly (readonly [number, number])[] = [[8, 8], [-9, 6], [-7, -10], [10, -8]];
+
 export function arenaSample(opts: { orbs?: number; enemies?: number } = {}): SceneDef {
   const orbs = opts.orbs ?? 8;
   const enemies = opts.enemies ?? 3;
@@ -177,15 +179,17 @@ export function arenaSample(opts: { orbs?: number; enemies?: number } = {}): Sce
   ];
   for (const [id, pos, size] of walls) b.entity(id, pos, [{ kind: "mesh", shape: "box", size, material: { color: [0.55, 0.52, 0.6], roughness: 0.8 } }, { kind: "staticBody" }]);
   for (let i = 0; i < orbs; i++) {
-    const a = (Math.PI * 2 * i) / orbs;
+    let a = (Math.PI * 2 * i) / orbs;
     const r = 6 + (i % 3) * 3;
+    // never place a collectible inside a pillar (unreachable orbs made generated games unwinnable)
+    for (let k = 0; k < 20 && ARENA_PILLARS.some(([px, pz]) => Math.hypot(Math.cos(a) * r - px, Math.sin(a) * r - pz) < 2.6); k++) a += 0.2;
     b.entity(`orb_${i}`, [Math.cos(a) * r, 1, Math.sin(a) * r], [{ kind: "mesh", shape: "sphere", size: [0.8, 0.8, 0.8], material: { color: [1, 0.8, 0.1], roughness: 0.2 } }, { kind: "trigger", radius: 0.7, onEnter: "collect" }]);
   }
   for (let i = 0; i < enemies; i++) {
     const a = (Math.PI * 2 * i) / Math.max(1, enemies) + 0.5;
     b.entity(`enemy_${i}`, [Math.cos(a) * 14, 0.9, Math.sin(a) * 14], [{ kind: "mesh", shape: "box", size: [1.2, 1.6, 1.2], material: { color: [0.9, 0.15, 0.15], roughness: 0.5 } }, { kind: "enemyChase", target: "player", speed: 3.2 }]);
   }
-  for (const [x, z] of [[8, 8], [-9, 6], [-7, -10], [10, -8]] as const) b.entity(`pillar_${x}_${z}`, [x, 1.5, z], [{ kind: "mesh", shape: "box", size: [2, 3, 2], material: { color: [0.7, 0.45, 0.3], roughness: 0.6 } }, { kind: "staticBody" }]);
+  for (const [x, z] of ARENA_PILLARS) b.entity(`pillar_${x}_${z}`, [x, 1.5, z], [{ kind: "mesh", shape: "box", size: [2, 3, 2], material: { color: [0.7, 0.45, 0.3], roughness: 0.6 } }, { kind: "staticBody" }]);
   return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
     .rules({ winScore: orbs, startHealth: 3 }).build();
 }
