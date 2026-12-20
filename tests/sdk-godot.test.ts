@@ -49,3 +49,15 @@ test("SDK-authored arena gameplay screenshot via xvfb (skipped without binary/xv
   assert.match(out, /SINA_SHOT_SAVED 0/, out);
   assert.ok((await stat(png)).size > 5000);
 });
+
+test("SDK timeLimit rule makes the game lose on real Godot (skipped without binary)", async (t) => {
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-time-"));
+  const scene = arenaSample();
+  scene.rules.timeLimit = 0.5;
+  scene.entities.push({ id: "hud_time", position: [0, 0, 0], components: [{ kind: "hudLabel", text: "Time", bind: "timer" }] });
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, false);
+  assert.match(r.run.stdout, /SINA_EVENT timeout/);
+});
