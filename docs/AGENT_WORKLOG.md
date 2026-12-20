@@ -259,3 +259,9 @@ Branch feat/sdk-planner-genre off main 2b50281. planSceneFromPrompt now selects 
 Branch feat/sdk-llm-planner off main c6232ad. SDK: parseSceneDef (fenced/bare JSON, structural checks), planSceneWithLlm(prompt, llm, backend): validates against backend manifest, falls back to heuristic planner with explicit fallbackReason. 5 new tests.
 Verified (Godot 4.8): typecheck pass; npm test 87/87, 0 skipped; example exit 0.
 **Next executable task.** Wire planSceneWithLlm into authoring buildGameFromPrompt; animation; Unity/Unreal compile verification if editors become available.
+
+## Cycle 34 — LLM planner wired into buildGameFromPrompt (2026-12-20)
+
+Branch feat/sdk-llm-wire off main 976289c. buildGameFromPrompt accepts options.llm (SceneLlm); result now carries source (llm|heuristic) and fallbackReason. New test: failing LLM falls back honestly and still passes autotest on real Godot 4.8.
+Verified: typecheck pass; npm test 88/88, 0 skipped; example exit 0.
+**Next executable task.** Animation (SDK component + godot/unity/unreal); Unity/Unreal compile verification if editors become available.
