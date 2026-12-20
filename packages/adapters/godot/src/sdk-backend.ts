@@ -45,6 +45,7 @@ var cam: Camera3D
 var cam_target: Node3D
 var cam_offset := Vector3(0, 5.5, 8)
 var collects: Array = []
+var anims: Array = []
 var damagers: Array = []
 var enemies: Array = []
 var solids: Array = []
@@ -176,7 +177,9 @@ func _build_entity(e: Dictionary) -> void:
 	var cm: Variant = _find(e, "camera")
 	var hl: Variant = _find(e, "hudLabel")
 	var pt: Variant = _find(e, "particles")
+	var an: Variant = _find(e, "animate")
 	var node: Node3D
+	var visual: Node3D = null
 	if ch != null:
 		node = CharacterBody3D.new()
 	elif en != null:
@@ -214,6 +217,7 @@ func _build_entity(e: Dictionary) -> void:
 		mi.material_override = _mat(mc["material"])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		node.add_child(mi)
+		visual = mi
 		if ch != null or en != null or sb != null or tr != null:
 			var cs := CollisionShape3D.new()
 			cs.shape = ms[1]
@@ -258,6 +262,9 @@ func _build_entity(e: Dictionary) -> void:
 		(p.mesh as SphereMesh).radius = 0.05
 		(p.mesh as SphereMesh).height = 0.1
 		node.add_child(p)
+	if an != null:
+		var tgt: Node3D = visual if visual != null else node
+		anims.append({"node": tgt, "spin": float(an.get("spin", 0.0)), "amp": float(an.get("bobAmplitude", 0.0)), "speed": float(an.get("bobSpeed", 2.0)), "base_y": tgt.position.y, "phase": float(anims.size()) * 0.7})
 	if hl != null:
 		huds.append(hl)
 
@@ -444,6 +451,14 @@ func _animate(delta: float) -> void:
 	for c in collects:
 		if c["alive"]:
 			(c["node"] as Node3D).rotation.y += delta * 2.0
+	for a in anims:
+		if not is_instance_valid(a["node"]):
+			continue
+		var an_node := a["node"] as Node3D
+		if a["spin"] != 0.0:
+			an_node.rotation.y += deg_to_rad(a["spin"]) * delta
+		if a["amp"] != 0.0:
+			an_node.position.y = a["base_y"] + sin(t * a["speed"] + a["phase"]) * a["amp"]
 
 func _check_shot_and_autotest() -> void:
 	if shot_path != "" and frames == 150:

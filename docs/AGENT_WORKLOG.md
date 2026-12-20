@@ -265,3 +265,9 @@ Verified (Godot 4.8): typecheck pass; npm test 87/87, 0 skipped; example exit 0.
 Branch feat/sdk-llm-wire off main 976289c. buildGameFromPrompt accepts options.llm (SceneLlm); result now carries source (llm|heuristic) and fallbackReason. New test: failing LLM falls back honestly and still passes autotest on real Godot 4.8.
 Verified: typecheck pass; npm test 88/88, 0 skipped; example exit 0.
 **Next executable task.** Animation (SDK component + godot/unity/unreal); Unity/Unreal compile verification if editors become available.
+
+## Cycle 35 — Procedural animation component (2026-12-20)
+
+Branch feat/sdk-procedural-animation off main b6863fb. SDK: `animate` component (spin deg/s, bob amplitude/speed) + capability animation.procedural (emulated on godot/unity/unreal; skeletal stays unsupported). Godot animates the visual mesh child (physics body untouched; freed-node guard); Unity SinaAnimate MonoBehaviour; Unreal GameMode Tick. arenaSample orbs bob, enemies bob. Unity/Unreal not compiled in real editors.
+Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 89/89 twice, 0 skipped; example exit 0. Screenshot /workspace/work/out/sdk-arena-anim.png.
+**Next executable task.** Unity/Unreal compile verification if editors available; more genres (shooter/racing) on SDK; audio sfx.

@@ -42,3 +42,11 @@ test("platformer killY is generated for unity and unreal", () => {
   assert.ok(g(u, "Source/SinaGame/SinaGameMode.h").includes("KillZ = -1200.0f"));
   assert.ok(g(u, "Source/SinaGame/SinaGameMode.cpp").includes("Z < KillZ"));
 });
+
+test("procedural animation is generated for unity and unreal and in the arena sample", () => {
+  const s = new SceneBuilder("anim").entity("c", [1, 1, 0], [{ kind: "mesh", shape: "box", size: [1, 1, 1], material: { color: [1, 0, 0] } }, { kind: "animate", spin: 90, bobAmplitude: 0.3, bobSpeed: 3 }]).build();
+  const u = generateUnityProject(s), r = generateUnrealProject(s);
+  assert.match(JSON.stringify(u.files), /SinaAnimate/);
+  assert.match(JSON.stringify(r.files), /SpinDeg = 90/);
+  assert.ok(JSON.stringify(arenaSample()).includes('"animate"'));
+});
