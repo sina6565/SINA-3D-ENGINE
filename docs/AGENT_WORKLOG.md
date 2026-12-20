@@ -242,3 +242,9 @@ Verified (Godot 4.8): typecheck pass; npm test 79/79 x3, 0 skipped; example exit
 Branch feat/sdk-killplane-codegen off main 47a9dee. Unity: SinaGameManager.killY + player transform check; Unreal: KillZ (cm) check in GameMode Tick. Manifest rules.killplane is now emulated on unity/unreal (was unsupported); platformerSample validates on all three backends. Not compiled in real Unity/Unreal editors. New codegen test.
 Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 80/80, 0 skipped; example exit 0.
 **Next executable task.** runner3d genre on SDK; LLM planner emitting SceneDef; animation.
+
+## Cycle 31 — SDK runner sample (2026-12-20)
+
+Branch feat/sdk-runner3d off main 0fd480b. runnerSample(): long lane, staggered coins, barriers, health, timeLimit 90s; authored only via SDK; validates on godot/unity/unreal. Real-Godot autotest passes. Screenshot /workspace/work/out/sdk-runner.png.
+Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 81/81, 0 skipped; example exit 0.
+**Next executable task.** LLM planner emitting SceneDef; animation; planner selects genre (arena/platformer/runner) from prompt.

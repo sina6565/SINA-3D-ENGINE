@@ -215,6 +215,31 @@ export function platformerSample(opts: { platforms?: number } = {}): SceneDef {
     .rules({ winScore: n - 1, startHealth: 1, killY: -12 }).build();
 }
 
+/** Reference endless-lane style runner authored ONLY through the SDK: run down a long lane, grab coins, weave round barriers. */
+export function runnerSample(opts: { coins?: number; length?: number } = {}): SceneDef {
+  const coins = Math.max(3, Math.min(opts.coins ?? 8, 20));
+  const len = Math.max(30, Math.min(opts.length ?? 70, 200));
+  const b = new SceneBuilder("SINA SDK Runner")
+    .entity("sun", [0, 20, 0], [{ kind: "light", type: "directional", energy: 0.95, shadows: true }])
+    .entity("lane", [0, -0.5, -len / 2 + 4], [{ kind: "mesh", shape: "box", size: [10, 1, len + 8], material: { color: [0.3, 0.3, 0.36], roughness: 0.85 } }, { kind: "staticBody" }])
+    .entity("wall_l", [-5.5, 1, -len / 2 + 4], [{ kind: "mesh", shape: "box", size: [1, 2, len + 8], material: { color: [0.6, 0.5, 0.7], roughness: 0.7 } }, { kind: "staticBody" }])
+    .entity("wall_r", [5.5, 1, -len / 2 + 4], [{ kind: "mesh", shape: "box", size: [1, 2, len + 8], material: { color: [0.6, 0.5, 0.7], roughness: 0.7 } }, { kind: "staticBody" }])
+    .entity("player", [0, 1, 0], [{ kind: "mesh", shape: "capsule", size: [0.8, 1.8, 0.8], material: { color: [0.95, 0.5, 0.2], roughness: 0.4 } }, { kind: "character", speed: 8, jump: 7, inputPrefix: "move" }])
+    .entity("camera", [0, 5, 9], [{ kind: "camera", follow: "player", offset: [0, 4.5, 8], fov: 72 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Coins", bind: "score" }])
+    .entity("hud_hp", [0, 0, 0], [{ kind: "hudLabel", text: "Health", bind: "health" }]);
+  const step = (len - 8) / coins;
+  for (let i = 0; i < coins; i++) {
+    const z = -8 - i * step;
+    const x = (i % 2 === 0 ? -1 : 1) * 2.2;
+    b.entity(`coin_${i}`, [x, 1, z], [{ kind: "mesh", shape: "sphere", size: [0.8, 0.8, 0.8], material: { color: [1, 0.8, 0.1], roughness: 0.2 } }, { kind: "trigger", radius: 0.8, onEnter: "collect" }]);
+    // barrier on the opposite side of the lane, half a step further on
+    b.entity(`barrier_${i}`, [-x, 0.8, z - step / 2], [{ kind: "mesh", shape: "box", size: [3, 1.6, 1], material: { color: [0.8, 0.2, 0.2], roughness: 0.6 } }, { kind: "staticBody" }]);
+  }
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
+    .rules({ winScore: coins, startHealth: 3, timeLimit: 90 }).build();
+}
+
 const FA_DIGITS: Record<string, string> = { "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6 };
 

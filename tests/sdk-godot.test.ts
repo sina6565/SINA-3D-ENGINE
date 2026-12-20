@@ -4,7 +4,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { SceneBuilder, arenaSample, platformerSample, validateScene } from "@sina/engine";
+import { SceneBuilder, arenaSample, platformerSample, runnerSample, validateScene } from "@sina/engine";
 import { SdkSceneRejected, detectGodotBinary, runSdkAutotest, writeSdkGodotProject } from "@sina/adapter-godot";
 
 test("sdk scene writes an editor-openable godot project", async () => {
@@ -69,6 +69,16 @@ test("SDK platformer sample passes autotest on real Godot and honestly rejected 
   assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
   if (!detectGodotBinary()) return t.skip("no Godot binary");
   const dir = await mkdtemp(join(tmpdir(), "sina-sdk-plat-"));
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout);
+});
+
+test("SDK runner sample validates everywhere and passes autotest on real Godot", async (t) => {
+  const scene = runnerSample();
+  for (const be of ["godot", "unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-run3d-"));
   await writeSdkGodotProject(scene, dir);
   const r = await runSdkAutotest(dir);
   assert.equal(r.passed, true, r.run.stdout);
