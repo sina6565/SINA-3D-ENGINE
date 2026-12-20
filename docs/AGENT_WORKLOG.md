@@ -218,3 +218,9 @@ Verified (Godot 4.8, xvfb reinstalled after sandbox reset): typecheck pass; npm 
 Branch feat/sdk-prompt-e2e off main 42f3261. buildGameFromPrompt(prompt, dir) in adapter-godot: planSceneFromPrompt -> writeSdkGodotProject -> runSdkAutotest. tests/sdk-prompt-e2e.test.ts (EN + FA prompts) on real Godot 4.8. The e2e immediately found two real defects: orbs could spawn inside pillars (arenaSample now nudges them clear) and the headless autopilot could stall (added stuck detection with steering wobble).
 Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 77/77 x3 runs, 0 skipped; example exit 0.
 **Next executable task.** Visual polish (textures, animation); runner3d/platformer genres on the SDK; LLM planner emitting SceneDef.
+
+## Cycle 27 — SDK visual polish (2026-12-20)
+
+Branch feat/sdk-visual-polish off main 23145b8. Generic Godot runtime: triplanar noise detail texture on all materials, fog, glow/bloom, emissive for glossy (roughness<0.3) materials. No SDK API change. Screenshot /workspace/work/out/sdk-arena-polish.png (real Godot 4.8 via xvfb).
+Verified: typecheck pass; npm test 77/77 x2, 0 skipped; example exit 0.
+**Next executable task.** runner3d/platformer genres on the SDK; LLM planner emitting SceneDef; animation.

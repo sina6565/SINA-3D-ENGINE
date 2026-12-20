@@ -100,6 +100,12 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIT_PLACEHOLDER
 	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.75, 0.85, 0.95)
+	env.fog_density = 0.004
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.1
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -109,6 +115,22 @@ func _mat(m: Dictionary) -> StandardMaterial3D:
 	s.albedo_color = _col(m["color"])
 	s.metallic = float(m.get("metallic", 0.0))
 	s.roughness = float(m.get("roughness", 0.7))
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.04
+	var tex := NoiseTexture2D.new()
+	tex.noise = nz
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	s.detail_enabled = true
+	s.detail_albedo = tex
+	s.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	s.uv1_triplanar = true
+	s.uv1_scale = Vector3(0.5, 0.5, 0.5)
+	if float(m.get("roughness", 0.7)) < 0.3:
+		s.emission_enabled = true
+		s.emission = _col(m["color"])
+		s.emission_energy_multiplier = 0.6
 	return s
 
 func _mesh_and_shape(c: Dictionary) -> Array:
