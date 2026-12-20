@@ -29,7 +29,7 @@ test("codegen honestly rejects unsupported capabilities and bad references", () 
   assert.throws(() => generateUnrealProject(rigged), SdkCodegenRejected);
   const fx = new SceneBuilder("fx").entity("p", [0, 0, 0], [{ kind: "particles", preset: "dust" }]).build();
   assert.doesNotThrow(() => generateUnityProject(fx));
-  assert.throws(() => generateUnrealProject(fx), /particles/);
+  assert.doesNotThrow(() => generateUnrealProject(fx));
 });
 
 test("platformer killY is generated for unity and unreal", () => {

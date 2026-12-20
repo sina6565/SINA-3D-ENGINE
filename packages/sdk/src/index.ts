@@ -107,7 +107,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.winlose": { level: "emulated", note: "AGameModeBase subclass" },
     "ui.hud.label": { level: "emulated", note: "AHUD DrawText" },
     "rules.killplane": { level: "emulated", note: "GameMode Tick height check on player" },
-    "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
+    "particles": { level: "emulated", note: "timed spawned small cube actors (no Niagara asset; not compiled in editor)" },
     "animation.procedural": { level: "emulated", note: "GameMode Tick spin/bob on spawned actor" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
     "audio.sfx": { level: "emulated", note: "procedural USoundWaveProcedural tones (not compiled in editor)" },
