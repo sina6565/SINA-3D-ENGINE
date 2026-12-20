@@ -103,7 +103,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
     "animation.procedural": { level: "emulated", note: "GameMode Tick spin/bob on spawned actor" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
-    "audio.sfx": { level: "unsupported", note: "SoundWave generation not implemented" },
+    "audio.sfx": { level: "emulated", note: "procedural USoundWaveProcedural tones (not compiled in editor)" },
   }),
 };
 

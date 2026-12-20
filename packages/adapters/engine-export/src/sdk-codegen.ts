@@ -199,6 +199,7 @@ function unrealSpawn(e: EntityDef): string {
     if (c.kind === "camera") rows.push(`      E.bCamera = true; E.Offset = FVector(${f((c.offset?.[2] ?? 8) * 100)}, 0, ${f((c.offset?.[1] ?? 5) * 100)});`);
     if (c.kind === "animate") rows.push(`      E.SpinDeg = ${f(c.spin ?? 0)}; E.BobAmp = ${f((c.bobAmplitude ?? 0) * 100)}; E.BobSpeed = ${f(c.bobSpeed ?? 2)};`);
     if (c.kind === "hudLabel") rows.push(`      Labels.Add({TEXT("${esc(c.text)}"), TEXT("${c.bind ?? ""}")});`);
+    if (c.kind === "sfx") rows.push(`      SfxEvents.Add(TEXT("${c.event}"));`);
   }
   rows.push("      Entities.Add(E); }");
   return rows.join("\n");
@@ -233,6 +234,8 @@ public:
   float KillZ = ${scene.rules.killY !== undefined ? (scene.rules.killY * 100).toFixed(1) + "f" : "-1e30f"}; // cm
   FString State = TEXT("playing");
   TArray<FSinaLabel> Labels;
+  TSet<FString> SfxEvents;
+  void PlaySfx(const FString& Ev);
 private:
   TArray<FSinaEntity> Entities;
   TMap<FString, AActor*> Actors;
@@ -252,8 +255,23 @@ class ASinaHUD : public AHUD { GENERATED_BODY() public: virtual void DrawHUD() o
 #include "Kismet/GameplayStatics.h"
 #include "Engine/Canvas.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Sound/SoundWaveProcedural.h"
 
 ASinaGameMode::ASinaGameMode() { PrimaryActorTick.bCanEverTick = true; HUDClass = ASinaHUD::StaticClass(); }
+
+// Procedural tone (16-bit mono PCM, 44.1 kHz) queued on a USoundWaveProcedural; no asset files needed.
+void ASinaGameMode::PlaySfx(const FString& Ev) {
+  if (!SfxEvents.Contains(Ev)) return;
+  const float Hz = Ev == TEXT("collect") ? 880.f : Ev == TEXT("win") ? 1320.f : Ev == TEXT("hit") ? 220.f : 110.f;
+  const float Dur = (Ev == TEXT("win") || Ev == TEXT("lose")) ? 0.5f : 0.15f;
+  const int32 N = (int32)(44100 * Dur);
+  TArray<int16> Pcm; Pcm.SetNumUninitialized(N);
+  for (int32 i = 0; i < N; i++) Pcm[i] = (int16)(FMath::Sin(2.f * PI * Hz * i / 44100.f) * 9000.f * (1.f - (float)i / N));
+  USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this);
+  W->SetSampleRate(44100); W->NumChannels = 1; W->Duration = Dur; W->SoundGroup = SOUNDGROUP_Default; W->bLooping = false;
+  W->QueueAudio((const uint8*)Pcm.GetData(), N * sizeof(int16));
+  UGameplayStatics::PlaySound2D(this, W);
+}
 
 void ASinaGameMode::BeginPlay() { Super::BeginPlay(); BuildScene(); }
 
@@ -277,11 +295,11 @@ ${scene.entities.map(unrealSpawn).join("\n")}
 void ASinaGameMode::Tick(float Dt) {
   Super::Tick(Dt);
   if (State != TEXT("playing")) return;
-  if (TimeLeft >= 0.f) { TimeLeft = FMath::Max(0.f, TimeLeft - Dt); if (TimeLeft <= 0.f) { State = TEXT("lost"); return; } }
+  if (TimeLeft >= 0.f) { TimeLeft = FMath::Max(0.f, TimeLeft - Dt); if (TimeLeft <= 0.f) { State = TEXT("lost"); PlaySfx(TEXT("lose")); return; } }
   AActor** P = nullptr;
   for (const FSinaEntity& E : Entities) if (E.bPlayer) P = Actors.Find(E.Id);
   if (!P) return;
-  if ((*P)->GetActorLocation().Z < KillZ) { State = TEXT("lost"); return; }
+  if ((*P)->GetActorLocation().Z < KillZ) { State = TEXT("lost"); PlaySfx(TEXT("lose")); return; }
   APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
   if (PC) {
     FVector In(PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A), 0);
@@ -293,9 +311,11 @@ void ASinaGameMode::Tick(float Dt) {
     if (!A || !IsValid(*A)) continue;
     if (E.SpinDeg != 0.f) (*A)->AddActorWorldRotation(FRotator(0, E.SpinDeg * Dt, 0));
     if (E.BobAmp != 0.f) { FVector L = (*A)->GetActorLocation(); L.Z = E.Pos.Z + FMath::Sin(GetWorld()->GetTimeSeconds() * E.BobSpeed + E.Pos.X * 0.007f) * E.BobAmp; (*A)->SetActorLocation(L); }
-    if (E.bChaser) { FVector D = (*P)->GetActorLocation() - (*A)->GetActorLocation(); D.Z = 0; (*A)->AddActorWorldOffset(D.GetSafeNormal() * E.Speed * Dt); if (D.Size() < 120.f) { Health--; (*A)->Destroy(); if (Health <= 0) State = TEXT("lost"); } }
+    if (E.bChaser) { FVector D = (*P)->GetActorLocation() - (*A)->GetActorLocation(); D.Z = 0; (*A)->AddActorWorldOffset(D.GetSafeNormal() * E.Speed * Dt); if (D.Size() < 120.f) { Health--; PlaySfx(TEXT("hit")); (*A)->Destroy(); if (Health <= 0) { State = TEXT("lost"); PlaySfx(TEXT("lose")); } } }
     if (E.bTrigger && FVector::Dist((*A)->GetActorLocation(), (*P)->GetActorLocation()) < E.Radius + 80.f) {
-      (*A)->Destroy(); if (E.bDamage) { if (--Health <= 0) State = TEXT("lost"); } else if (++Score >= WinScore && WinScore > 0) State = TEXT("won");
+      (*A)->Destroy();
+      if (E.bDamage) { PlaySfx(TEXT("hit")); if (--Health <= 0) { State = TEXT("lost"); PlaySfx(TEXT("lose")); } }
+      else { PlaySfx(TEXT("collect")); if (++Score >= WinScore && WinScore > 0) { State = TEXT("won"); PlaySfx(TEXT("win")); } }
     }
   }
 }
