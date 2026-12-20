@@ -289,3 +289,9 @@ Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test see PR; example
 Branch feat/sdk-shooter off main 01c8ddf. SDK: rallySample (fast car-style gates run, timeLimit 60) + planner genre "rally" (EN/FA keywords). Validates on godot/unity/unreal; real Godot 4.8 autotest passes.
 Verified: typecheck pass; npm test 94/94, 0 skipped; example exit 0.
 **Next executable task.** Shooter genre (needs projectile component + capability); compile verification if editors available.
+
+## Cycle 40 — Shooter genre on SDK (2026-12-20)
+
+Branch feat/sdk-shooter2 off main f970816. SDK: `weapon` + `destructible` components, capability combat.hitscan (emulated on godot with tracer flash; honestly unsupported on unity/unreal until codegen exists), weapon-on-unbound-action validation, shooterSample, planner genre "shooter" (EN/FA). Godot: autopilot aims/fires, win when all targets destroyed.
+Verified (Godot 4.8): typecheck pass; npm test 95/95, 0 skipped; example exit 0. Screenshot /workspace/work/out/sdk-shooter.png.
+**Next executable task.** Unity/Unreal hitscan codegen; compile verification if editors available.

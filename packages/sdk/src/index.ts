@@ -6,7 +6,7 @@ export type Color = readonly [number, number, number];
 export const CAPABILITIES = [
   "scene.entity", "transform", "mesh.primitive", "material.pbr", "light.directional", "light.shadows",
   "camera.follow", "physics.character", "physics.static", "physics.trigger", "input.action",
-  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "rules.killplane", "particles", "animation.procedural", "animation.skeletal",
+  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "rules.killplane", "combat.hitscan", "particles", "animation.procedural", "animation.skeletal",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -22,6 +22,8 @@ export type Component =
   | { kind: "enemyChase"; target: string; speed: number }
   | { kind: "hudLabel"; text: string; bind?: "score" | "health" | "timer" }
   | { kind: "sfx"; event: "collect" | "hit" | "win" | "lose" }
+  | { kind: "weapon"; /** input action that fires */ action: string; damage: number; range: number; cooldown: number }
+  | { kind: "destructible"; hp: number }
   | { kind: "particles"; preset: "sparkle" | "dust" }
   | { kind: "animate"; /** degrees/second around Y */ spin?: number; /** vertical bob, world units */ bobAmplitude?: number; bobSpeed?: number }
   | { kind: "skeletalAnimation"; clip: string };
@@ -42,6 +44,8 @@ export function capabilityOf(c: Component): Capability {
     case "enemyChase": return "rules.enemy.chase";
     case "hudLabel": return "ui.hud.label";
     case "sfx": return "audio.sfx";
+    case "weapon":
+    case "destructible": return "combat.hitscan";
     case "particles": return "particles";
     case "animate": return "animation.procedural";
     case "skeletalAnimation": return "animation.skeletal";
@@ -78,11 +82,13 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "GDScript steering" },
     "rules.winlose": { level: "emulated", note: "GDScript game controller" },
     "rules.killplane": { level: "emulated", note: "GDScript fall check" },
+    "combat.hitscan": { level: "emulated", note: "GDScript ray/cone hitscan with tracer flash" },
     "audio.sfx": { level: "emulated", note: "procedural AudioStreamWAV tones (collect/hit/win/lose)" },
     "animation.procedural": { level: "emulated", note: "GDScript spin/bob on the visual mesh" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
   unity: manifest("unity", "6 LTS (C# codegen, not executed)", {
+    "combat.hitscan": { level: "unsupported", note: "weapon/destructible codegen not written yet" },
     "camera.follow": { level: "emulated", note: "MonoBehaviour" },
     "rules.collect": { level: "emulated", note: "trigger collider + MonoBehaviour" },
     "rules.enemy.chase": { level: "emulated", note: "MonoBehaviour steering" },
@@ -94,6 +100,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "audio.sfx": { level: "emulated", note: "procedural AudioClip.Create tones via SinaSfx (not compiled in editor)" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
+    "combat.hitscan": { level: "unsupported", note: "weapon/destructible codegen not written yet" },
     "camera.follow": { level: "emulated", note: "SpringArm + ACharacter" },
     "rules.collect": { level: "emulated", note: "overlap component in C++" },
     "rules.enemy.chase": { level: "emulated", note: "C++ tick steering" },
@@ -119,6 +126,7 @@ export function validateScene(s: SceneDef, backend: BackendManifest["backend"]):
   }
   for (const e of s.entities) for (const c of e.components) {
     if (c.kind === "camera" && c.follow && !ids.has(c.follow)) d.push({ severity: "error", entity: e.id, message: `camera follows unknown entity ${c.follow}` });
+    if (c.kind === "weapon" && !s.actions.some((a) => a.name === c.action)) d.push({ severity: "error", entity: e.id, message: `weapon fires on unbound action ${c.action}` });
     if (c.kind === "enemyChase" && !ids.has(c.target)) d.push({ severity: "error", entity: e.id, message: `enemyChase targets unknown entity ${c.target}` });
   }
   const m = MANIFESTS[backend];
@@ -267,6 +275,25 @@ export function rallySample(opts: { gates?: number } = {}): SceneDef {
     .rules({ winScore: gates, startHealth: 1, timeLimit: 60 }).build();
 }
 
+/** Third-person target range: shoot every drone before time runs out. Hitscan weapon on "fire". */
+export function shooterSample(opts: { targets?: number } = {}): SceneDef {
+  const n = Math.max(2, Math.min(opts.targets ?? 6, 12));
+  const b = new SceneBuilder("SINA SDK Shooter")
+    .entity("sun", [0, 20, 0], [{ kind: "light", type: "directional", energy: 1, shadows: true }])
+    .entity("range", [0, -0.5, 0], [{ kind: "mesh", shape: "box", size: [60, 1, 60], material: { color: [0.3, 0.32, 0.36], roughness: 0.9 } }, { kind: "staticBody" }])
+    .entity("player", [0, 1, 12], [{ kind: "mesh", shape: "capsule", size: [0.8, 1.8, 0.8], material: { color: [0.95, 0.6, 0.15], roughness: 0.4 } }, { kind: "character", speed: 8, jump: 6, inputPrefix: "move" }, { kind: "weapon", action: "fire", damage: 1, range: 40, cooldown: 0.25 }])
+    .entity("camera", [0, 6, 20], [{ kind: "camera", follow: "player", offset: [0, 5, 8], fov: 70 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Targets", bind: "score" }])
+    .entity("hud_time", [0, 0, 0], [{ kind: "hudLabel", text: "Time", bind: "timer" }]);
+  for (let i = 0; i < n; i++) {
+    const x = -20 + (40 * i) / (n - 1);
+    const z = -16 + (i % 3) * 7;
+    b.entity(`drone_${i}`, [x, 1.6, z], [{ kind: "mesh", shape: "sphere", size: [1.8, 1.8, 1.8], material: { color: [0.9, 0.15, 0.2], metallic: 0.5, roughness: 0.25 } }, { kind: "destructible", hp: 2 }, { kind: "animate", bobAmplitude: 0.3, bobSpeed: 2 }]);
+  }
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("fire", ["F", "Enter"]).action("restart", ["R"])
+    .rules({ winScore: n, startHealth: 1, timeLimit: 90 }).build();
+}
+
 const FA_DIGITS: Record<string, string> = { "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6 };
 
@@ -278,7 +305,7 @@ function promptCount(text: string, nouns: string[], fallback: number): number {
   return new RegExp(alt, "iu").test(text) ? fallback : -1;
 }
 
-export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" | "rally" }; }
+export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" | "rally" | "shooter" }; }
 
 /**
  * Deterministic offline planner (English + Persian): prompt -> SceneDef through the SDK only.
@@ -292,11 +319,14 @@ export function planSceneFromPrompt(prompt: string): PromptPlan {
   const enemies = promptCount(text, ["enem(?:y|ies)", "monsters?", "دشمن", "هیولا"], 3);
   const o = orbs < 0 ? 8 : orbs;
   const e = enemies < 0 ? 3 : enemies;
-  const genre: "arena" | "platformer" | "runner" | "rally" =
-    /rac(?:e|ing)|rally|checkpoint|car\b|مسابقه|رالی|ماشین/iu.test(text) ? "rally"
+  const targets = promptCount(text, ["targets?", "drones?", "هدف", "پهپاد"], 6);
+  const genre: "arena" | "platformer" | "runner" | "rally" | "shooter" =
+    /shoot(?:er|ing)?|gun|target practice|تیراندازی|شلیک|تفنگ/iu.test(text) ? "shooter"
+    : /rac(?:e|ing)|rally|checkpoint|car\b|مسابقه|رالی|ماشین/iu.test(text) ? "rally"
     :     /platform|jump(?:ing)?\s+game|پلتفرم|پرش/iu.test(text) ? "platformer"
     : /runner|endless|lane|running|دو(?:یدن|نده)|مسیر/iu.test(text) ? "runner" : "arena";
-  const scene = genre === "platformer" ? platformerSample(orbs < 0 ? {} : { platforms: orbs + 1 })
+  const scene = genre === "shooter" ? shooterSample(targets < 0 ? {} : { targets })
+    : genre === "platformer" ? platformerSample(orbs < 0 ? {} : { platforms: orbs + 1 })
     : genre === "runner" ? runnerSample(orbs < 0 ? {} : { coins: orbs })
     : genre === "rally" ? rallySample(orbs < 0 ? {} : { gates: orbs })
     : arenaSample({ orbs: o, enemies: e });
