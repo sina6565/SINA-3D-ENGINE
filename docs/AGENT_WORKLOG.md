@@ -212,3 +212,9 @@ Verified (Godot 4.8, xvfb): typecheck pass; npm test 72/72, 0 skipped; example e
 Branch feat/sdk-prompt-planner off main d526a17. packages/sdk: planSceneFromPrompt (offline, English + Persian incl. Persian digits) -> SceneDef via SDK only, counts of collectibles/enemies parsed, defaults 8/3; output validated against godot manifest in tests. 3 tests in tests/sdk-planner.test.ts.
 Verified (Godot 4.8, xvfb reinstalled after sandbox reset): typecheck pass; npm test 75/75, 0 skipped; example exit 0.
 **Next executable task.** Wire planner into authoring buildGame/Godot e2e (prompt -> project -> autotest); visual polish; runner3d/platformer genres on the SDK.
+
+## Cycle 26 — prompt -> SDK -> Godot e2e (2026-12-20)
+
+Branch feat/sdk-prompt-e2e off main 42f3261. buildGameFromPrompt(prompt, dir) in adapter-godot: planSceneFromPrompt -> writeSdkGodotProject -> runSdkAutotest. tests/sdk-prompt-e2e.test.ts (EN + FA prompts) on real Godot 4.8. The e2e immediately found two real defects: orbs could spawn inside pillars (arenaSample now nudges them clear) and the headless autopilot could stall (added stuck detection with steering wobble).
+Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 77/77 x3 runs, 0 skipped; example exit 0.
+**Next executable task.** Visual polish (textures, animation); runner3d/platformer genres on the SDK; LLM planner emitting SceneDef.

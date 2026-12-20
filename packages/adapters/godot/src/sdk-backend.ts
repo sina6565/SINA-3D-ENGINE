@@ -6,7 +6,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { validateScene, type Diagnostic, type SceneDef } from "@sina/engine";
+import { planSceneFromPrompt, validateScene, type Diagnostic, type PromptPlan, type SceneDef } from "@sina/engine";
 import { renderArena3dProjectGodot } from "./arena3d.js";
 import { runGodotHeadless, type GodotRunOptions, type GodotRunResult } from "./index.js";
 
@@ -48,6 +48,8 @@ var solids: Array = []
 var huds: Array = []
 var hud_msg: Label
 var ai_dir := Vector3.ZERO
+var ai_last_score := 0
+var ai_progress_frame := 0
 
 func _v3(a, d := Vector3.ZERO) -> Vector3:
 	return Vector3(a[0], a[1], a[2]) if a is Array and a.size() == 3 else d
@@ -276,6 +278,12 @@ func _autopilot() -> void:
 	var dir := target - player.position
 	dir.y = 0.0
 	dir = dir.normalized()
+	if score != ai_last_score:
+		ai_last_score = score
+		ai_progress_frame = frames
+	var stuck := frames - ai_progress_frame > 240
+	if stuck:
+		dir = dir.rotated(Vector3.UP, sin(float(frames) / 45.0) * 1.1)
 	for en in enemies:
 		var off: Vector3 = player.position - (en["node"] as Node3D).position
 		off.y = 0.0
@@ -439,4 +447,14 @@ export async function runSdkAutotest(dir: string, options: GodotRunOptions = {})
   const stats: Record<string, number> = {};
   for (const m of (marker ?? "").matchAll(/(\w+)=(\d+)/g)) stats[m[1]!] = Number(m[2]);
   return { passed: !!marker && marker.startsWith(SDK_PASS_MARKER) && run.ok, marker, stats, run };
+}
+
+export interface PromptGameResult { plan: PromptPlan; dir: string; autotest: SdkAutotestResult; diagnostics: Diagnostic[] }
+
+/** End to end: natural-language prompt (EN/FA) -> SceneDef (SDK only) -> Godot project -> headless autotest. */
+export async function buildGameFromPrompt(prompt: string, dir: string, options: GodotRunOptions = {}): Promise<PromptGameResult> {
+  const plan = planSceneFromPrompt(prompt);
+  const { diagnostics } = await writeSdkGodotProject(plan.scene, dir);
+  const autotest = await runSdkAutotest(dir, options);
+  return { plan, dir, autotest, diagnostics };
 }
