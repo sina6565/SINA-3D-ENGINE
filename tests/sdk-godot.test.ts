@@ -113,10 +113,10 @@ test("SDK rally sample + planner genre pass autotest on real Godot", async (t) =
   assert.equal(r.passed, true, r.run.stdout);
 });
 
-test("SDK shooter sample: weapon needs godot, unity/unreal reject honestly, autotest destroys all targets", async (t) => {
+test("SDK shooter sample: weapon validates on all backends, autotest destroys all targets", async (t) => {
   const scene = shooterSample();
   assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
-  for (const be of ["unity", "unreal"] as const) assert.ok(validateScene(scene, be).some((d) => d.severity === "error" && d.capability === "combat.hitscan"), be);
+  for (const be of ["unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
   assert.equal(planSceneFromPrompt("a third person shooter with 4 targets").intent.genre, "shooter");
   assert.equal(planSceneFromPrompt("بازی تیراندازی").intent.genre, "shooter");
   if (!detectGodotBinary()) return t.skip("no Godot binary");

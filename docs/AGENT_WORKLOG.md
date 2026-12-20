@@ -295,3 +295,9 @@ Verified: typecheck pass; npm test 94/94, 0 skipped; example exit 0.
 Branch feat/sdk-shooter2 off main f970816. SDK: `weapon` + `destructible` components, capability combat.hitscan (emulated on godot with tracer flash; honestly unsupported on unity/unreal until codegen exists), weapon-on-unbound-action validation, shooterSample, planner genre "shooter" (EN/FA). Godot: autopilot aims/fires, win when all targets destroyed.
 Verified (Godot 4.8): typecheck pass; npm test 95/95, 0 skipped; example exit 0. Screenshot /workspace/work/out/sdk-shooter.png.
 **Next executable task.** Unity/Unreal hitscan codegen; compile verification if editors available.
+
+## Cycle 41 — Unity/Unreal hitscan codegen (2026-12-20)
+
+Branch feat/sdk-hitscan-codegen off main 3f07da1. Unity: SinaWeapon/SinaTarget MonoBehaviours (player now faces movement), key mapping from scene actions. Unreal: FSinaEntity weapon/target fields + ASinaGameMode::TickWeapon. combat.hitscan now emulated on unity/unreal (not compiled in real editors). Shooter sample validates on all three backends.
+Verified (Godot 4.8): typecheck pass; npm test 96/96, 0 skipped; example exit 0.
+**Next executable task.** Compile verification if editors available; racing/physics-driven vehicle component; particles on Unreal.
