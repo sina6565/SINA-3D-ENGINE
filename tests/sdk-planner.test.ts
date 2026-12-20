@@ -22,3 +22,14 @@ test("defaults and empty prompt", () => {
   assert.equal(count(p, "orb_"), 8);
   assert.throws(() => planSceneFromPrompt("  "));
 });
+
+test("planner picks genre from prompt (en + fa)", () => {
+  assert.equal(planSceneFromPrompt("a 3D platformer with 5 coins").intent.genre, "platformer");
+  assert.equal(planSceneFromPrompt("an endless runner with 6 coins").intent.genre, "runner");
+  assert.equal(planSceneFromPrompt("بازی پلتفرم سه‌بعدی").intent.genre, "platformer");
+  assert.equal(planSceneFromPrompt("an arena game").intent.genre, "arena");
+  for (const g of ["platformer", "runner"]) {
+    const p = planSceneFromPrompt(`a ${g} game`);
+    assert.equal(validateScene(p.scene, "godot").filter((d) => d.severity === "error").length, 0);
+  }
+});

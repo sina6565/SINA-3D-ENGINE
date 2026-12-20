@@ -248,3 +248,8 @@ Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 80/80, 0 skippe
 Branch feat/sdk-runner3d off main 0fd480b. runnerSample(): long lane, staggered coins, barriers, health, timeLimit 90s; authored only via SDK; validates on godot/unity/unreal. Real-Godot autotest passes. Screenshot /workspace/work/out/sdk-runner.png.
 Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 81/81, 0 skipped; example exit 0.
 **Next executable task.** LLM planner emitting SceneDef; animation; planner selects genre (arena/platformer/runner) from prompt.
+
+## Cycle 32 — Planner picks genre (2026-12-20)
+
+Branch feat/sdk-planner-genre off main 2b50281. planSceneFromPrompt now selects arena/platformer/runner from EN/FA keywords (intent.genre); counts map to platforms/coins. Verified (Godot 4.8): typecheck pass; npm test 82/82, 0 skipped; example exit 0.
+**Next executable task.** LLM planner emitting SceneDef; animation; Unity/Unreal compile verification if editors become available.
