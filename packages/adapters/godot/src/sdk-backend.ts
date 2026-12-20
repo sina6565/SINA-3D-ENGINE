@@ -6,7 +6,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { planSceneFromPrompt, validateScene, type Diagnostic, type PromptPlan, type SceneDef } from "@sina/engine";
+import { planSceneFromPrompt, planSceneWithLlm, validateScene, type Diagnostic, type PromptPlan, type SceneDef, type SceneLlm } from "@sina/engine";
 import { renderArena3dProjectGodot } from "./arena3d.js";
 import { runGodotHeadless, type GodotRunOptions, type GodotRunResult } from "./index.js";
 
@@ -496,12 +496,17 @@ export async function runSdkAutotest(dir: string, options: GodotRunOptions = {})
   return { passed: !!marker && marker.startsWith(SDK_PASS_MARKER) && run.ok, marker, stats, run };
 }
 
-export interface PromptGameResult { plan: PromptPlan; dir: string; autotest: SdkAutotestResult; diagnostics: Diagnostic[] }
+export interface PromptGameResult { plan: Pick<PromptPlan, "scene"> & Partial<PromptPlan>; source: "llm" | "heuristic"; fallbackReason?: string | undefined; dir: string; autotest: SdkAutotestResult; diagnostics: Diagnostic[] }
 
 /** End to end: natural-language prompt (EN/FA) -> SceneDef (SDK only) -> Godot project -> headless autotest. */
-export async function buildGameFromPrompt(prompt: string, dir: string, options: GodotRunOptions = {}): Promise<PromptGameResult> {
-  const plan = planSceneFromPrompt(prompt);
+export async function buildGameFromPrompt(prompt: string, dir: string, options: GodotRunOptions & { llm?: SceneLlm } = {}): Promise<PromptGameResult> {
+  let plan: PromptGameResult["plan"]; let source: "llm" | "heuristic" = "heuristic"; let fallbackReason: string | undefined;
+  if (options.llm) {
+    const r = await planSceneWithLlm(prompt, options.llm, "godot");
+    source = r.source; fallbackReason = r.fallbackReason;
+    plan = r.source === "heuristic" ? planSceneFromPrompt(prompt) : { scene: r.scene };
+  } else plan = planSceneFromPrompt(prompt);
   const { diagnostics } = await writeSdkGodotProject(plan.scene, dir);
   const autotest = await runSdkAutotest(dir, options);
-  return { plan, dir, autotest, diagnostics };
+  return { plan, source, fallbackReason, dir, autotest, diagnostics };
 }
