@@ -77,3 +77,5 @@ export class UnrealExportAdapter extends ExportOnlyAdapter {
     super("unreal");
   }
 }
+
+export * from "./sdk-codegen.js";
