@@ -251,7 +251,7 @@ function promptCount(text: string, nouns: string[], fallback: number): number {
   return new RegExp(alt, "iu").test(text) ? fallback : -1;
 }
 
-export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa" }; }
+export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" }; }
 
 /**
  * Deterministic offline planner (English + Persian): prompt -> SceneDef through the SDK only.
@@ -265,7 +265,12 @@ export function planSceneFromPrompt(prompt: string): PromptPlan {
   const enemies = promptCount(text, ["enem(?:y|ies)", "monsters?", "دشمن", "هیولا"], 3);
   const o = orbs < 0 ? 8 : orbs;
   const e = enemies < 0 ? 3 : enemies;
-  const scene = arenaSample({ orbs: o, enemies: e });
+  const genre: "arena" | "platformer" | "runner" =
+    /platform|jump(?:ing)?\s+game|پلتفرم|پرش/iu.test(text) ? "platformer"
+    : /runner|endless|lane|running|دو(?:یدن|نده)|مسیر/iu.test(text) ? "runner" : "arena";
+  const scene = genre === "platformer" ? platformerSample(orbs < 0 ? {} : { platforms: orbs + 1 })
+    : genre === "runner" ? runnerSample(orbs < 0 ? {} : { coins: orbs })
+    : arenaSample({ orbs: o, enemies: e });
   scene.name = text.slice(0, 48);
-  return { scene, intent: { orbs: o, enemies: e, language } };
+  return { scene, intent: { orbs: o, enemies: genre === "arena" ? e : 0, language, genre } };
 }
