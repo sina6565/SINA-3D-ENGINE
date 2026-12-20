@@ -4,7 +4,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { SceneBuilder, arenaSample } from "@sina/engine";
+import { SceneBuilder, arenaSample, platformerSample, validateScene } from "@sina/engine";
 import { SdkSceneRejected, detectGodotBinary, runSdkAutotest, writeSdkGodotProject } from "@sina/adapter-godot";
 
 test("sdk scene writes an editor-openable godot project", async () => {
@@ -60,4 +60,16 @@ test("SDK timeLimit rule makes the game lose on real Godot (skipped without bina
   const r = await runSdkAutotest(dir);
   assert.equal(r.passed, false);
   assert.match(r.run.stdout, /SINA_EVENT timeout/);
+});
+
+test("SDK platformer sample passes autotest on real Godot and honestly rejected on unity/unreal", async (t) => {
+  const scene = platformerSample();
+  assert.ok(validateScene(scene, "unity").some((d) => d.severity === "error" && d.capability === "rules.killplane"));
+  assert.ok(validateScene(scene, "unreal").some((d) => d.severity === "error" && d.capability === "rules.killplane"));
+  assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-plat-"));
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout);
 });
