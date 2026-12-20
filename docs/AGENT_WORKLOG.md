@@ -271,3 +271,9 @@ Verified: typecheck pass; npm test 88/88, 0 skipped; example exit 0.
 Branch feat/sdk-procedural-animation off main b6863fb. SDK: `animate` component (spin deg/s, bob amplitude/speed) + capability animation.procedural (emulated on godot/unity/unreal; skeletal stays unsupported). Godot animates the visual mesh child (physics body untouched; freed-node guard); Unity SinaAnimate MonoBehaviour; Unreal GameMode Tick. arenaSample orbs bob, enemies bob. Unity/Unreal not compiled in real editors.
 Verified (Godot 4.8, xvfb reinstalled): typecheck pass; npm test 89/89 twice, 0 skipped; example exit 0. Screenshot /workspace/work/out/sdk-arena-anim.png.
 **Next executable task.** Unity/Unreal compile verification if editors available; more genres (shooter/racing) on SDK; audio sfx.
+
+## Cycle 36 — Procedural SFX on Godot (2026-12-20)
+
+Branch feat/sdk-audio off main 89cf13a. audio.sfx now emulated on Godot (procedural AudioStreamWAV tones for collect/hit/win/lose; one sfx component per entity is read, so withSfx() adds one entity per event). Unity/Unreal stay honestly unsupported for audio.sfx. Test for rejection switched to skeletalAnimation.
+Verified (Godot 4.8): typecheck pass; npm test 84/84 twice, 7 skipped (xvfb missing this run, screenshot tests); example exit 0.
+**Next executable task.** Unity/Unreal AudioClip/SoundWave codegen; shooter/racing genres on SDK; compile verification if editors available.

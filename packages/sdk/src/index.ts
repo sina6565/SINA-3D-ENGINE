@@ -78,7 +78,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.enemy.chase": { level: "emulated", note: "GDScript steering" },
     "rules.winlose": { level: "emulated", note: "GDScript game controller" },
     "rules.killplane": { level: "emulated", note: "GDScript fall check" },
-    "audio.sfx": { level: "unsupported", note: "no audio synthesis/assets generated yet" },
+    "audio.sfx": { level: "emulated", note: "procedural AudioStreamWAV tones (collect/hit/win/lose)" },
     "animation.procedural": { level: "emulated", note: "GDScript spin/bob on the visual mesh" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
@@ -91,6 +91,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.killplane": { level: "emulated", note: "GameManager height check on player" },
     "animation.procedural": { level: "emulated", note: "SinaAnimate MonoBehaviour (spin/bob)" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+    "audio.sfx": { level: "unsupported", note: "AudioClip generation not implemented" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
     "camera.follow": { level: "emulated", note: "SpringArm + ACharacter" },
@@ -102,6 +103,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "particles": { level: "unsupported", note: "Niagara asset authoring not generated" },
     "animation.procedural": { level: "emulated", note: "GameMode Tick spin/bob on spawned actor" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+    "audio.sfx": { level: "unsupported", note: "SoundWave generation not implemented" },
   }),
 };
 
@@ -332,4 +334,10 @@ export async function planSceneWithLlm(prompt: string, llm: SceneLlm, backend: B
   const diagnostics = validateScene(scene, backend);
   if (diagnostics.some((d) => d.severity === "error")) return fallback(`llm scene rejected: ${diagnostics.filter((d) => d.severity === "error").map((d) => d.message).join("; ")}`);
   return { scene, source: "llm", diagnostics };
+}
+
+/** Adds procedural sound effects for collect/hit/win/lose (Godot backend only for now). */
+export function withSfx(s: SceneDef): SceneDef {
+  const events = ["collect", "hit", "win", "lose"] as const;
+  return { ...s, entities: [...s.entities, ...events.map((event) => ({ id: `sfx_${event}`, position: [0, 0, 0] as const, components: [{ kind: "sfx" as const, event }] }))] };
 }

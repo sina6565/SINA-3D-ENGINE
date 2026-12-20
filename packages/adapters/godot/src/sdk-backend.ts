@@ -46,6 +46,7 @@ var cam_target: Node3D
 var cam_offset := Vector3(0, 5.5, 8)
 var collects: Array = []
 var anims: Array = []
+var sfx: Dictionary = {}
 var damagers: Array = []
 var enemies: Array = []
 var solids: Array = []
@@ -76,6 +77,7 @@ func _ready() -> void:
 		_build_entity(e)
 	win_score = int(rules.get("winScore", collects.size()))
 	total = win_score
+	_build_sfx()
 	_build_hud()
 	print("SINA_SDK_READY scene=%s entities=%d collectibles=%d enemies=%d" % [scene["name"], scene["entities"].size(), collects.size(), enemies.size()])
 
@@ -398,8 +400,10 @@ func _check_collect() -> void:
 			(c["node"] as Node).queue_free()
 			score += 1
 			print("SINA_EVENT collect score=%d" % score)
+			_play_sfx("collect")
 			if score >= win_score:
 				state = "win"
+				_play_sfx("win")
 			_refresh_hud()
 
 func _check_fall() -> void:
@@ -433,8 +437,10 @@ func _check_damage(delta: float) -> void:
 			invuln = 1.2
 			player.velocity = (player.position - (hz[0] as Node3D).position).normalized() * 6.0
 			print("SINA_EVENT damage hp=%d" % hp)
+			_play_sfx("hit")
 			if hp <= 0:
 				state = "lose"
+				_play_sfx("lose")
 			_refresh_hud()
 			break
 
@@ -459,6 +465,39 @@ func _animate(delta: float) -> void:
 			an_node.rotation.y += deg_to_rad(a["spin"]) * delta
 		if a["amp"] != 0.0:
 			an_node.position.y = a["base_y"] + sin(t * a["speed"] + a["phase"]) * a["amp"]
+
+func _tone(freq: float, dur: float, slide: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / n
+		ph += TAU * (freq + slide * t) / rate
+		var v := int(sin(ph) * 9000.0 * (1.0 - t))
+		data.encode_s16(i * 2, v)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+func _build_sfx() -> void:
+	var presets := {"collect": [880.0, 0.12, 600.0], "hit": [160.0, 0.2, -80.0], "win": [523.0, 0.5, 500.0], "lose": [300.0, 0.6, -220.0]}
+	for e in scene["entities"]:
+		var sc: Variant = _find(e, "sfx")
+		if sc != null and presets.has(sc["event"]) and not sfx.has(sc["event"]):
+			var pr: Array = presets[sc["event"]]
+			var p := AudioStreamPlayer.new()
+			p.stream = _tone(pr[0], pr[1], pr[2])
+			add_child(p)
+			sfx[sc["event"]] = p
+
+func _play_sfx(ev: String) -> void:
+	if sfx.has(ev):
+		(sfx[ev] as AudioStreamPlayer).play()
+		print("SINA_SFX ", ev)
 
 func _check_shot_and_autotest() -> void:
 	if shot_path != "" and frames == 150:

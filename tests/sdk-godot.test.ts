@@ -4,7 +4,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { SceneBuilder, arenaSample, platformerSample, runnerSample, validateScene } from "@sina/engine";
+import { SceneBuilder, arenaSample, withSfx, platformerSample, runnerSample, validateScene } from "@sina/engine";
 import { SdkSceneRejected, detectGodotBinary, runSdkAutotest, writeSdkGodotProject } from "@sina/adapter-godot";
 
 test("sdk scene writes an editor-openable godot project", async () => {
@@ -16,7 +16,7 @@ test("sdk scene writes an editor-openable godot project", async () => {
 });
 
 test("godot backend rejects unsupported capabilities honestly", async () => {
-  const s = new SceneBuilder("x").entity("a", [0, 0, 0], [{ kind: "sfx", event: "win" }]).build();
+  const s = new SceneBuilder("x").entity("a", [0, 0, 0], [{ kind: "skeletalAnimation", clip: "run" }]).build();
   await assert.rejects(() => writeSdkGodotProject(s, join(tmpdir(), "sina-sdk-rej")), SdkSceneRejected);
 });
 
@@ -82,4 +82,20 @@ test("SDK runner sample validates everywhere and passes autotest on real Godot",
   await writeSdkGodotProject(scene, dir);
   const r = await runSdkAutotest(dir);
   assert.equal(r.passed, true, r.run.stdout);
+});
+
+test("sfx is emulated on godot and honestly unsupported on unity/unreal", () => {
+  const s = withSfx(arenaSample());
+  assert.ok(validateScene(s, "godot").every((d) => d.severity !== "error"));
+  for (const b of ["unity", "unreal"] as const) assert.ok(validateScene(s, b).some((d) => d.severity === "error" && d.capability === "audio.sfx"));
+});
+
+test("sfx plays on real Godot during the autotest (skipped without binary)", async (t) => {
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-sfx-"));
+  await writeSdkGodotProject(withSfx(arenaSample()), dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout + r.run.stderr);
+  assert.match(r.run.stdout, /SINA_SFX collect/);
+  assert.match(r.run.stdout, /SINA_SFX win/);
 });
