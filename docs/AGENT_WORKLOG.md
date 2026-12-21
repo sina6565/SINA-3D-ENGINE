@@ -331,3 +331,9 @@ main 8517679, daily usage 4%. Worklog-only; vehicle component still pending a de
 
 main 8517679 (+local worklog commit 7d8966f), daily usage 5%. Worklog-only. Vehicle needs SDK component + capability + 3 backends (character logic in godot sdk-backend.ts line ~177); needs a dedicated cycle.
 **Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 48 — Vehicle component (2026-12-21 21:10)
+
+Branch feat/sdk-vehicle off main. SDK: `vehicle` component (maxSpeed/acceleration/steerRate; requires character on same entity), capability physics.vehicle (godot emulated arcade heading model; unity/unreal honestly unsupported), driftRallySample. Godot: _drive_vehicle.
+Verified (Godot 4.8): typecheck pass; npm test 90 pass, 0 fail, 7 skipped (xvfb missing); example exit 0.
+**Next executable task.** Unity/Unreal vehicle codegen; compile verification if editors available.

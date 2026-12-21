@@ -41,6 +41,8 @@ var player: CharacterBody3D
 var player_speed := 6.0
 var player_jump := 0.0
 var player_prefix := "move"
+var vehicle: Dictionary = {}
+var veh_speed := 0.0
 var cam: Camera3D
 var cam_target: Node3D
 var cam_offset := Vector3(0, 5.5, 8)
@@ -240,6 +242,9 @@ func _build_entity(e: Dictionary) -> void:
 		player_speed = float(ch["speed"])
 		player_jump = float(ch.get("jump", 0.0))
 		player_prefix = ch["inputPrefix"]
+	var vh: Variant = _find(e, "vehicle")
+	if vh != null and ch != null:
+		vehicle = vh
 	if wp != null:
 		weapon = wp
 	if ds != null:
@@ -390,6 +395,9 @@ func _move_player(delta: float) -> void:
 			var inp := Input.get_vector(l, r, f, b)
 			dir = Vector3(inp.x, 0, inp.y)
 		want_jump = InputMap.has_action("jump") and Input.is_action_just_pressed("jump")
+	if not vehicle.is_empty():
+		_drive_vehicle(dir, want_jump, delta)
+		return
 	var v := player.velocity
 	v.x = dir.x * player_speed
 	v.z = dir.z * player_speed
@@ -400,6 +408,29 @@ func _move_player(delta: float) -> void:
 	player.velocity = v
 	if dir.length() > 0.1:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(-dir.x, -dir.z), 12.0 * delta)
+	player.move_and_slide()
+
+func _drive_vehicle(dir: Vector3, want_jump: bool, delta: float) -> void:
+	var max_speed := float(vehicle["maxSpeed"])
+	var accel := float(vehicle["acceleration"])
+	var steer := deg_to_rad(float(vehicle["steerRate"]))
+	if dir.length() > 0.1:
+		var want := atan2(-dir.x, -dir.z)
+		var diff := wrapf(want - player.rotation.y, -PI, PI)
+		player.rotation.y += clampf(diff, -steer * delta, steer * delta)
+		var align := clampf(cos(diff), 0.15, 1.0)
+		veh_speed = move_toward(veh_speed, max_speed * align, accel * delta)
+	else:
+		veh_speed = move_toward(veh_speed, 0.0, accel * 1.5 * delta)
+	var fwd := -player.global_transform.basis.z
+	var v := player.velocity
+	v.x = fwd.x * veh_speed
+	v.z = fwd.z * veh_speed
+	if player.is_on_floor():
+		v.y = player_jump if (want_jump and player_jump > 0.0) else -0.1
+	else:
+		v.y -= GRAVITY * delta
+	player.velocity = v
 	player.move_and_slide()
 
 func _move_enemies(delta: float) -> void:

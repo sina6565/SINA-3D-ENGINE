@@ -6,7 +6,7 @@ export type Color = readonly [number, number, number];
 export const CAPABILITIES = [
   "scene.entity", "transform", "mesh.primitive", "material.pbr", "light.directional", "light.shadows",
   "camera.follow", "physics.character", "physics.static", "physics.trigger", "input.action",
-  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "rules.killplane", "combat.hitscan", "particles", "animation.procedural", "animation.skeletal",
+  "ui.hud.label", "audio.sfx", "rules.collect", "rules.enemy.chase", "rules.winlose", "rules.killplane", "combat.hitscan", "particles", "physics.vehicle", "animation.procedural", "animation.skeletal",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -24,6 +24,7 @@ export type Component =
   | { kind: "sfx"; event: "collect" | "hit" | "win" | "lose" }
   | { kind: "weapon"; /** input action that fires */ action: string; damage: number; range: number; cooldown: number }
   | { kind: "destructible"; hp: number }
+  | { kind: "vehicle"; /** modifies a character on the same entity: heading-based arcade driving */ maxSpeed: number; acceleration: number; /** degrees/second */ steerRate: number }
   | { kind: "particles"; preset: "sparkle" | "dust" }
   | { kind: "animate"; /** degrees/second around Y */ spin?: number; /** vertical bob, world units */ bobAmplitude?: number; bobSpeed?: number }
   | { kind: "skeletalAnimation"; clip: string };
@@ -46,6 +47,7 @@ export function capabilityOf(c: Component): Capability {
     case "sfx": return "audio.sfx";
     case "weapon":
     case "destructible": return "combat.hitscan";
+    case "vehicle": return "physics.vehicle";
     case "particles": return "particles";
     case "animate": return "animation.procedural";
     case "skeletalAnimation": return "animation.skeletal";
@@ -84,6 +86,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.killplane": { level: "emulated", note: "GDScript fall check" },
     "combat.hitscan": { level: "emulated", note: "GDScript ray/cone hitscan with tracer flash" },
     "audio.sfx": { level: "emulated", note: "procedural AudioStreamWAV tones (collect/hit/win/lose)" },
+    "physics.vehicle": { level: "emulated", note: "GDScript heading/accel arcade model on CharacterBody3D (no wheel physics)" },
     "animation.procedural": { level: "emulated", note: "GDScript spin/bob on the visual mesh" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset; not generated yet" },
   }),
@@ -97,6 +100,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.killplane": { level: "emulated", note: "GameManager height check on player" },
     "animation.procedural": { level: "emulated", note: "SinaAnimate MonoBehaviour (spin/bob)" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+    "physics.vehicle": { level: "unsupported", note: "no vehicle codegen yet; use plain character" },
     "audio.sfx": { level: "emulated", note: "procedural AudioClip.Create tones via SinaSfx (not compiled in editor)" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
@@ -110,6 +114,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "particles": { level: "emulated", note: "timed spawned small cube actors (no Niagara asset; not compiled in editor)" },
     "animation.procedural": { level: "emulated", note: "GameMode Tick spin/bob on spawned actor" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
+    "physics.vehicle": { level: "unsupported", note: "no vehicle codegen yet; use plain character" },
     "audio.sfx": { level: "emulated", note: "procedural USoundWaveProcedural tones (not compiled in editor)" },
   }),
 };
@@ -127,6 +132,7 @@ export function validateScene(s: SceneDef, backend: BackendManifest["backend"]):
   for (const e of s.entities) for (const c of e.components) {
     if (c.kind === "camera" && c.follow && !ids.has(c.follow)) d.push({ severity: "error", entity: e.id, message: `camera follows unknown entity ${c.follow}` });
     if (c.kind === "weapon" && !s.actions.some((a) => a.name === c.action)) d.push({ severity: "error", entity: e.id, message: `weapon fires on unbound action ${c.action}` });
+    if (c.kind === "vehicle" && !e.components.some((x) => x.kind === "character")) d.push({ severity: "error", entity: e.id, message: "vehicle requires a character component on the same entity" });
     if (c.kind === "enemyChase" && !ids.has(c.target)) d.push({ severity: "error", entity: e.id, message: `enemyChase targets unknown entity ${c.target}` });
   }
   const m = MANIFESTS[backend];
@@ -273,6 +279,15 @@ export function rallySample(opts: { gates?: number } = {}): SceneDef {
   }
   return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("jump", ["Space"]).action("restart", ["R"])
     .rules({ winScore: gates, startHealth: 1, timeLimit: 60 }).build();
+}
+
+/** Rally with arcade vehicle driving (heading, acceleration, steering) instead of strafing. */
+export function driftRallySample(opts: { gates?: number } = {}): SceneDef {
+  const scene = rallySample(opts);
+  scene.name = "SINA SDK Drift Rally";
+  const player = scene.entities.find((e) => e.id === "player")!;
+  player.components.push({ kind: "vehicle", maxSpeed: 16, acceleration: 14, steerRate: 150 });
+  return scene;
 }
 
 /** Third-person target range: shoot every drone before time runs out. Hitscan weapon on "fire". */
