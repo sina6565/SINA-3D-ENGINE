@@ -337,3 +337,8 @@ main 8517679 (+local worklog commit 7d8966f), daily usage 5%. Worklog-only. Vehi
 Branch feat/sdk-vehicle off main. SDK: `vehicle` component (maxSpeed/acceleration/steerRate; requires character on same entity), capability physics.vehicle (godot emulated arcade heading model; unity/unreal honestly unsupported), driftRallySample. Godot: _drive_vehicle.
 Verified (Godot 4.8): typecheck pass; npm test 90 pass, 0 fail, 7 skipped (xvfb missing); example exit 0.
 **Next executable task.** Unity/Unreal vehicle codegen; compile verification if editors available.
+
+## Cycle 49 — Unity/Unreal vehicle codegen (2026-12-21 22:10)
+
+Branch feat/sdk-vehicle-codegen. Unity: SinaCharacter vehicle mode (heading/accel/steer); Unreal: GameMode Tick arcade vehicle (VehSpeed). Capability physics.vehicle now emulated on all backends (not compiled in editors). Tests: typecheck pass; npm test 91 pass, 0 fail, 7 skipped (xvfb missing); example exit 0.
+**Next executable task.** Compile verification if editors available; reinstall xvfb; more genres/ADR update.

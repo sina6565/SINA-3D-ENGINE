@@ -126,11 +126,11 @@ test("SDK shooter sample: weapon validates on all backends, autotest destroys al
   assert.equal(r.passed, true, r.run.stdout);
 });
 
-test("SDK vehicle: godot emulated, unity/unreal reject honestly, autotest passes on real Godot", async (t) => {
+test("SDK vehicle: godot emulated, unity/unreal emulated, autotest passes on real Godot", async (t) => {
   const { driftRallySample } = await import("@sina/engine");
   const scene = driftRallySample();
   assert.equal(validateScene(scene, "godot").filter((d) => d.severity === "error").length, 0);
-  for (const be of ["unity", "unreal"] as const) assert.ok(validateScene(scene, be).some((d) => d.severity === "error" && d.capability === "physics.vehicle"), be);
+  for (const be of ["unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
   const bad = driftRallySample();
   bad.entities.find((e) => e.id === "player")!.components = bad.entities.find((e) => e.id === "player")!.components.filter((c) => c.kind !== "character");
   assert.ok(validateScene(bad, "godot").some((d) => d.message.includes("vehicle requires")));

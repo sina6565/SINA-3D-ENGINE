@@ -34,12 +34,29 @@ namespace Sina
     public class SinaCharacter : MonoBehaviour
     {
         public float speed = 6f; public float jump = 6f; public Transform cam;
+        public bool vehicle; public float vMax = 12f, vAccel = 10f, vSteer = 120f; float vSpeed;
         CharacterController cc; float vy;
         void Awake() { cc = GetComponent<CharacterController>(); }
         void Update()
         {
             var h = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
             var v = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            if (vehicle)
+            {
+                // Arcade vehicle: steer heading toward input, accelerate along facing (matches the Godot backend model).
+                if (h != 0f || v != 0f)
+                {
+                    float want = Mathf.Atan2(h, v) * Mathf.Rad2Deg, cur = transform.eulerAngles.y;
+                    float diff = Mathf.DeltaAngle(cur, want);
+                    transform.rotation = Quaternion.Euler(0f, cur + Mathf.Clamp(diff, -vSteer * Time.deltaTime, vSteer * Time.deltaTime), 0f);
+                    vSpeed = Mathf.MoveTowards(vSpeed, vMax * Mathf.Clamp(Mathf.Cos(diff * Mathf.Deg2Rad), 0.15f, 1f), vAccel * Time.deltaTime);
+                }
+                else vSpeed = Mathf.MoveTowards(vSpeed, 0f, vAccel * 1.5f * Time.deltaTime);
+                if (cc.isGrounded) { vy = -1f; if (Input.GetKeyDown(KeyCode.Space) && jump > 0f) vy = jump; } else vy += Physics.gravity.y * Time.deltaTime;
+                var fwd = transform.forward * vSpeed; fwd.y = vy;
+                cc.Move(fwd * Time.deltaTime);
+                return;
+            }
             var move = new Vector3(h, 0, v).normalized * speed;
             if (cc.isGrounded) { vy = -1f; if (Input.GetKeyDown(KeyCode.Space)) vy = jump; } else vy += Physics.gravity.y * Time.deltaTime;
             move.y = vy;
@@ -151,6 +168,9 @@ function unityEntity(e: EntityDef): string {
       case "character":
         lines.push(`          { var col = go.GetComponent<Collider>(); if (col) Object.Destroy(col); var cc = go.AddComponent<CharacterController>(); cc.height = 1.8f; cc.radius = 0.4f; var ch = go.AddComponent<SinaCharacter>(); ch.speed = ${f(c.speed)}f; ch.jump = ${f(c.jump ?? 0)}f; go.AddComponent<SinaPlayerSensor>(); }`);
         break;
+      case "vehicle":
+        lines.push(`          { var vh = go.GetComponent<SinaCharacter>(); if (vh) { vh.vehicle = true; vh.vMax = ${f(c.maxSpeed)}f; vh.vAccel = ${f(c.acceleration)}f; vh.vSteer = ${f(c.steerRate)}f; } }`);
+        break;
       case "camera":
         lines.push(`          { go.AddComponent<Camera>().fieldOfView = ${f(c.fov ?? 60)}f; ${c.follow ? `var fc = go.AddComponent<SinaFollowCamera>(); fc.offset = new Vector3(${f(c.offset?.[0] ?? 0)}f, ${f(c.offset?.[1] ?? 5)}f, ${f(c.offset?.[2] ?? -8)}f); follows.Add((fc, "${esc(c.follow)}"));` : ""} }`);
         break;
@@ -236,6 +256,7 @@ function unrealSpawn(e: EntityDef): string {
   for (const c of e.components) {
     if (c.kind === "staticBody") rows.push("      E.bStatic = true;");
     if (c.kind === "character") rows.push(`      E.bPlayer = true; E.Speed = ${f(c.speed * 100)}; E.Jump = ${f(c.jump ?? 0)};`);
+    if (c.kind === "vehicle") rows.push(`      E.bVehicle = true; E.VMax = ${f(c.maxSpeed * 100)}; E.VAccel = ${f(c.acceleration * 100)}; E.VSteer = ${f(c.steerRate)};`);
     if (c.kind === "trigger") rows.push(`      E.bTrigger = true; E.Radius = ${f(c.radius * 100)}; E.bDamage = ${c.onEnter === "damage"};`);
     if (c.kind === "enemyChase") rows.push(`      E.bChaser = true; E.Speed = ${f(c.speed * 100)};`);
     if (c.kind === "light") rows.push(`      E.bSun = true; E.Energy = ${f(c.energy)};`);
@@ -266,7 +287,7 @@ struct FSinaEntity {
   FString Id, Mesh; FVector Pos = FVector::ZeroVector, Size = FVector::OneVector, Offset = FVector::ZeroVector;
   FLinearColor Color = FLinearColor::White; float Speed = 0, Jump = 0, Radius = 0, Energy = 1, SpinDeg = 0, BobAmp = 0, BobSpeed = 2;
   bool bTarget = false, bWeapon = false; int32 Hp = 1; float Damage = 1, Range = 0, Cooldown = 0.3f; TArray<FKey> FireKeys;
-  bool bFx = false, bFxSparkle = false;
+  bool bFx = false, bFxSparkle = false, bVehicle = false; float VMax = 0, VAccel = 0, VSteer = 0;
   bool bStatic = false, bPlayer = false, bTrigger = false, bDamage = false, bChaser = false, bSun = false, bCamera = false;
 };
 struct FSinaLabel { FString Text, Bind; };
@@ -290,7 +311,7 @@ private:
   TArray<FSinaEntity> Entities;
   TMap<FString, AActor*> Actors;
   TMap<FString, int32> TargetHp;
-  float FireCd = 0.f; FVector Facing = FVector::ForwardVector;
+  float VehSpeed = 0.f; float FireCd = 0.f; FVector Facing = FVector::ForwardVector;
   void TickWeapon(float Dt, AActor* Player, APlayerController* PC);
   void BuildScene();
 };
@@ -382,8 +403,22 @@ void ASinaGameMode::Tick(float Dt) {
   APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
   if (PC) {
     FVector In(PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A), 0);
-    (*P)->AddActorWorldOffset(In.GetSafeNormal() * 600.f * Dt, true);
-    if (!In.IsNearlyZero()) Facing = In.GetSafeNormal();
+    const FSinaEntity* Veh = nullptr; for (const FSinaEntity& E : Entities) if (E.bPlayer && E.bVehicle) Veh = &E;
+    if (Veh) {
+      // Arcade vehicle: steer heading toward input, accelerate along facing (same model as the Godot backend).
+      if (!In.IsNearlyZero()) {
+        const float Want = FMath::RadiansToDegrees(FMath::Atan2(In.Y, In.X)), Cur = FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+        const float Diff = FMath::FindDeltaAngleDegrees(Cur, Want);
+        const float NewYaw = Cur + FMath::Clamp(Diff, -Veh->VSteer * Dt, Veh->VSteer * Dt);
+        Facing = FRotator(0, NewYaw, 0).Vector();
+        VehSpeed = FMath::FInterpConstantTo(VehSpeed, Veh->VMax * FMath::Clamp(FMath::Cos(FMath::DegreesToRadians(Diff)), 0.15f, 1.f), Dt, Veh->VAccel);
+      } else VehSpeed = FMath::FInterpConstantTo(VehSpeed, 0.f, Dt, Veh->VAccel * 1.5f);
+      (*P)->SetActorRotation(Facing.Rotation());
+      (*P)->AddActorWorldOffset(Facing * VehSpeed * Dt, true);
+    } else {
+      (*P)->AddActorWorldOffset(In.GetSafeNormal() * 600.f * Dt, true);
+      if (!In.IsNearlyZero()) Facing = In.GetSafeNormal();
+    }
     TickWeapon(Dt, *P, PC);
     PC->SetViewTargetWithBlend(*P, 0.f);
   }
