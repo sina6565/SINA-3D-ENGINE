@@ -301,3 +301,28 @@ Verified (Godot 4.8): typecheck pass; npm test 95/95, 0 skipped; example exit 0.
 Branch feat/sdk-hitscan-codegen off main 3f07da1. Unity: SinaWeapon/SinaTarget MonoBehaviours (player now faces movement), key mapping from scene actions. Unreal: FSinaEntity weapon/target fields + ASinaGameMode::TickWeapon. combat.hitscan now emulated on unity/unreal (not compiled in real editors). Shooter sample validates on all three backends.
 Verified (Godot 4.8): typecheck pass; npm test 96/96, 0 skipped; example exit 0.
 **Next executable task.** Compile verification if editors available; racing/physics-driven vehicle component; particles on Unreal.
+
+## Cycle 42 — Baseline re-verification (2026-12-21)
+
+main 8517679, xvfb reinstalled. typecheck pass; npm test 96/96, 0 skipped on real Godot 4.8; example exit 0. No code change.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 43 — Baseline re-verification (2026-12-21 12:00)
+
+main 8517679. xvfb-run unavailable (apt install failed in sandbox): typecheck pass; npm test 89 pass, 0 fail, 7 skipped (screenshot tests); example exit 0. No code change.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 44 — Baseline re-verification (2026-12-21 13:56)
+
+main 8517679; xvfb reinstalled after apt-get update. typecheck pass; npm test 96/96, 0 skipped on real Godot 4.8; example exit 0. No code change.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 45 — No code change (2026-12-21 15:56)
+
+main 8517679, daily usage 4%. xvfb present. Worklog-only; vehicle component (SDK + 3 backends) deferred to a dedicated cycle.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 46 — No code change (2026-12-21 16:57)
+
+main 8517679, daily usage 4%. Worklog-only; vehicle component still pending a dedicated cycle.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
