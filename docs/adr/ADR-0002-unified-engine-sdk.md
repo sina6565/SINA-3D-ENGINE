@@ -16,3 +16,8 @@ SINA must be a comprehensive, independent engine. The AI agent should treat Godo
 ## Consequences
 - Adding a capability = add it to the `CAPABILITIES` table, all three manifests, and (auto) the tool schema; tests enforce completeness.
 - Emulated features must document the emulation in the manifest `note`.
+
+## Implementation status (2026-12-22)
+- All three backends implemented; Godot 4.8 is run for real (headless self-test + screenshots). Unity (C#) and Unreal (C++) output is generated but **not yet compiled in their editors**; this remains the main verification gap.
+- `physics.vehicle` is `emulated` on all backends (arcade heading model) and requires a `character` on the same entity.
+- Open: editor compile verification, more genres, standalone SINA runtime backend.
