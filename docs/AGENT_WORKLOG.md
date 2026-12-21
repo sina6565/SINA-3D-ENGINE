@@ -326,3 +326,8 @@ main 8517679, daily usage 4%. xvfb present. Worklog-only; vehicle component (SDK
 
 main 8517679, daily usage 4%. Worklog-only; vehicle component still pending a dedicated cycle.
 **Next executable task.** Vehicle component on SDK; compile verification if editors available.
+
+## Cycle 47 — No code change (2026-12-21 19:57)
+
+main 8517679 (+local worklog commit 7d8966f), daily usage 5%. Worklog-only. Vehicle needs SDK component + capability + 3 backends (character logic in godot sdk-backend.ts line ~177); needs a dedicated cycle.
+**Next executable task.** Vehicle component on SDK; compile verification if editors available.
