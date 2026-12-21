@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SceneBuilder, arenaSample, platformerSample, shooterSample } from "@sina/engine";
+import { SceneBuilder, arenaSample, platformerSample, shooterSample, driftRallySample } from "@sina/engine";
 import { SdkCodegenRejected, generateUnityProject, generateUnrealProject } from "@sina/adapter-engine-export";
 const g = (r: { files: Record<string, string> }, k: string): string => { const v = r.files[k]; assert.ok(v, k); return v; };
 
@@ -87,4 +87,17 @@ test("shooter hitscan weapon is generated for unity and unreal", () => {
   assert.match(cpp, /TickWeapon/);
   for (const k of ["Source/SinaGame/SinaGameMode.cpp", "Source/SinaGame/SinaGameMode.h"]) assert.equal(g(r, k).split("{").length, g(r, k).split("}").length, k);
   assert.equal(boot.split("{").length, boot.split("}").length);
+});
+
+test("vehicle component is generated for unity and unreal", () => {
+  const sc = driftRallySample();
+  const boot = g(generateUnityProject(sc), "Assets/Sina/Scripts/SinaBootstrap.cs");
+  assert.match(boot, /vh\.vehicle = true/);
+  const r = generateUnrealProject(sc);
+  const cpp = g(r, "Source/SinaGame/SinaGameMode.cpp");
+  assert.match(cpp, /E\.bVehicle = true/);
+  assert.match(cpp, /VehSpeed/);
+  assert.equal(cpp.split("{").length, cpp.split("}").length);
+  assert.equal(boot.split("{").length, boot.split("}").length);
+  assert.equal(sc.entities.length > 0 && generateUnityProject(sc).diagnostics.filter((d) => d.severity === "error").length, 0);
 });

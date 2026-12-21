@@ -100,7 +100,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "rules.killplane": { level: "emulated", note: "GameManager height check on player" },
     "animation.procedural": { level: "emulated", note: "SinaAnimate MonoBehaviour (spin/bob)" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
-    "physics.vehicle": { level: "unsupported", note: "no vehicle codegen yet; use plain character" },
+    "physics.vehicle": { level: "emulated", note: "arcade heading/accel model in generated runtime (no wheel physics; not compiled in editor)" },
     "audio.sfx": { level: "emulated", note: "procedural AudioClip.Create tones via SinaSfx (not compiled in editor)" },
   }),
   unreal: manifest("unreal", "5.x (C++ codegen, not executed)", {
@@ -114,7 +114,7 @@ export const MANIFESTS: Record<BackendManifest["backend"], BackendManifest> = {
     "particles": { level: "emulated", note: "timed spawned small cube actors (no Niagara asset; not compiled in editor)" },
     "animation.procedural": { level: "emulated", note: "GameMode Tick spin/bob on spawned actor" },
     "animation.skeletal": { level: "unsupported", note: "needs imported rigged asset" },
-    "physics.vehicle": { level: "unsupported", note: "no vehicle codegen yet; use plain character" },
+    "physics.vehicle": { level: "emulated", note: "arcade heading/accel model in generated runtime (no wheel physics; not compiled in editor)" },
     "audio.sfx": { level: "emulated", note: "procedural USoundWaveProcedural tones (not compiled in editor)" },
   }),
 };
