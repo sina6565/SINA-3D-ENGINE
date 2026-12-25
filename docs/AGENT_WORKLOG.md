@@ -342,3 +342,8 @@ Verified (Godot 4.8): typecheck pass; npm test 90 pass, 0 fail, 7 skipped (xvfb 
 
 Branch feat/sdk-vehicle-codegen. Unity: SinaCharacter vehicle mode (heading/accel/steer); Unreal: GameMode Tick arcade vehicle (VehSpeed). Capability physics.vehicle now emulated on all backends (not compiled in editors). Tests: typecheck pass; npm test 91 pass, 0 fail, 7 skipped (xvfb missing); example exit 0.
 **Next executable task.** Compile verification if editors available; reinstall xvfb; more genres/ADR update.
+
+## Cycle 101 — Maze genre on SDK + autopilot path-finding (2026-12-25 19:10)
+
+Daily usage 5%. Added `mazeSample` (seeded recursive-backtracker maze, gems, timer) + planner genre "maze" (EN/FA); Godot runtime autopilot now does grid-BFS routing around wall boxes (only when >=16 wall boxes, no enemies/weapon, so other genres are unchanged). Tests: typecheck clean; npm test 92 pass/0 fail/7 skipped (3 runs, no flakiness); example exit 0. Screenshot /workspace/work/out/sdk-maze.png (Godot 4.8, xvfb reinstalled).
+**Next executable task.** Unity/Unreal: autopilot-free maze is codegen-validated only; compile verification if editors available; more genres.

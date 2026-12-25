@@ -320,7 +320,53 @@ function promptCount(text: string, nouns: string[], fallback: number): number {
   return new RegExp(alt, "iu").test(text) ? fallback : -1;
 }
 
-export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" | "rally" | "shooter" }; }
+/** Reference maze authored ONLY through the SDK: a seeded perfect maze (recursive backtracker) with gems in dead ends; needs real path-finding to win. */
+export function mazeSample(opts: { gems?: number; size?: number; seed?: number } = {}): SceneDef {
+  const n = Math.max(3, Math.min(opts.size ?? 6, 10));
+  const gems = Math.max(1, Math.min(opts.gems ?? 4, n * n - 1));
+  let rng = (opts.seed ?? 7) >>> 0 || 1;
+  const rand = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
+  const CELL = 6;
+  const open = new Set<string>();
+  const seen = new Set<string>(["0,0"]);
+  const stack: [number, number][] = [[0, 0]];
+  while (stack.length) {
+    const [x, z] = stack[stack.length - 1]!;
+    const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dz]) => [x + dx, z + dz] as const).filter(([a, c]) => a >= 0 && c >= 0 && a < n && c < n && !seen.has(`${a},${c}`));
+    if (!nb.length) { stack.pop(); continue; }
+    const [a, c] = nb[Math.floor(rand() * nb.length)]!;
+    open.add(`${x},${z}|${a},${c}`); open.add(`${a},${c}|${x},${z}`);
+    seen.add(`${a},${c}`); stack.push([a, c]);
+  }
+  const half = (n * CELL) / 2;
+  const cc = (i: number) => i * CELL - half + CELL / 2;
+  const b = new SceneBuilder("SINA SDK Maze")
+    .entity("sun", [0, 30, 0], [{ kind: "light", type: "directional", energy: 1, shadows: true }])
+    .entity("floor", [0, -0.5, 0], [{ kind: "mesh", shape: "box", size: [n * CELL + 8, 1, n * CELL + 8], material: { color: [0.25, 0.27, 0.33], roughness: 0.9 } }, { kind: "staticBody" }])
+    .entity("player", [cc(0), 1, cc(0)], [{ kind: "mesh", shape: "capsule", size: [0.8, 1.8, 0.8], material: { color: [0.2, 0.5, 0.95], roughness: 0.4 } }, { kind: "character", speed: 7, jump: 0, inputPrefix: "move" }])
+    .entity("camera", [cc(0), 14, cc(0) + 6], [{ kind: "camera", follow: "player", offset: [0, 15, 6], fov: 60 }])
+    .entity("hud_score", [0, 0, 0], [{ kind: "hudLabel", text: "Gems", bind: "score" }])
+    .entity("hud_time", [0, 0, 0], [{ kind: "hudLabel", text: "Time", bind: "timer" }]);
+  const wallMat = { color: [0.62, 0.5, 0.42] as Color, roughness: 0.8 };
+  for (let i = 0; i <= n; i++) for (let j = 0; j < n; j++) {
+    // vertical wall on the boundary between column i-1 and i, row j
+    if (i === 0 || i === n || !open.has(`${i - 1},${j}|${i},${j}`))
+      b.entity(`wallv_${i}_${j}`, [i * CELL - half, 1.5, cc(j)], [{ kind: "mesh", shape: "box", size: [1, 3, CELL + 1], material: wallMat }, { kind: "staticBody" }]);
+    // horizontal wall between row i-1 and i, column j
+    if (i === 0 || i === n || !open.has(`${j},${i - 1}|${j},${i}`))
+      b.entity(`wallh_${j}_${i}`, [cc(j), 1.5, i * CELL - half], [{ kind: "mesh", shape: "box", size: [CELL + 1, 3, 1], material: wallMat }, { kind: "staticBody" }]);
+  }
+  // gems in the cells farthest (by index order of a seeded shuffle) from the start
+  const cells: [number, number][] = [];
+  for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) if (x + z > 0) cells.push([x, z]);
+  for (let i = cells.length - 1; i > 0; i--) { const k = Math.floor(rand() * (i + 1)); [cells[i], cells[k]] = [cells[k]!, cells[i]!]; }
+  cells.slice(0, gems).forEach(([x, z], i) =>
+    b.entity(`gem_${i}`, [cc(x), 1, cc(z)], [{ kind: "mesh", shape: "sphere", size: [0.9, 0.9, 0.9], material: { color: [0.3, 0.95, 1], roughness: 0.15 } }, { kind: "trigger", radius: 0.9, onEnter: "collect" }, { kind: "animate", spin: 90, bobAmplitude: 0.2, bobSpeed: 3 }]));
+  return b.action("move_left", ["A", "Left"]).action("move_right", ["D", "Right"]).action("move_forward", ["W", "Up"]).action("move_back", ["S", "Down"]).action("restart", ["R"])
+    .rules({ winScore: gems, startHealth: 1, timeLimit: 150 }).build();
+}
+
+export interface PromptPlan { scene: SceneDef; intent: { orbs: number; enemies: number; language: "en" | "fa"; genre: "arena" | "platformer" | "runner" | "rally" | "shooter" | "maze" }; }
 
 /**
  * Deterministic offline planner (English + Persian): prompt -> SceneDef through the SDK only.
@@ -335,12 +381,14 @@ export function planSceneFromPrompt(prompt: string): PromptPlan {
   const o = orbs < 0 ? 8 : orbs;
   const e = enemies < 0 ? 3 : enemies;
   const targets = promptCount(text, ["targets?", "drones?", "هدف", "پهپاد"], 6);
-  const genre: "arena" | "platformer" | "runner" | "rally" | "shooter" =
-    /shoot(?:er|ing)?|gun|target practice|تیراندازی|شلیک|تفنگ/iu.test(text) ? "shooter"
+  const genre: "arena" | "platformer" | "runner" | "rally" | "shooter" | "maze" =
+    /maze|labyrinth|هزارتو|پیچ‌?در‌?پیچ/iu.test(text) ? "maze"
+    : /shoot(?:er|ing)?|gun|target practice|تیراندازی|شلیک|تفنگ/iu.test(text) ? "shooter"
     : /rac(?:e|ing)|rally|checkpoint|car\b|مسابقه|رالی|ماشین/iu.test(text) ? "rally"
     :     /platform|jump(?:ing)?\s+game|پلتفرم|پرش/iu.test(text) ? "platformer"
     : /runner|endless|lane|running|دو(?:یدن|نده)|مسیر/iu.test(text) ? "runner" : "arena";
-  const scene = genre === "shooter" ? shooterSample(targets < 0 ? {} : { targets })
+  const scene = genre === "maze" ? mazeSample(orbs < 0 ? {} : { gems: orbs })
+    : genre === "shooter" ? shooterSample(targets < 0 ? {} : { targets })
     : genre === "platformer" ? platformerSample(orbs < 0 ? {} : { platforms: orbs + 1 })
     : genre === "runner" ? runnerSample(orbs < 0 ? {} : { coins: orbs })
     : genre === "rally" ? rallySample(orbs < 0 ? {} : { gates: orbs })

@@ -52,6 +52,10 @@ var sfx: Dictionary = {}
 var damagers: Array = []
 var enemies: Array = []
 var solids: Array = []
+var wall_boxes: Array = []
+var ai_path: Array = []
+var ai_path_frame := -999
+var ai_target := -1
 var huds: Array = []
 var hud_msg: Label
 var targets: Array = []
@@ -259,6 +263,11 @@ func _build_entity(e: Dictionary) -> void:
 			damagers.append(rec)
 	if sb != null:
 		solids.append(node)
+		if mc != null and mc["shape"] == "box":
+			var wsz := _v3(mc["size"], Vector3.ONE)
+			var wpos := _v3(e["position"])
+			if wpos.y + wsz.y / 2.0 > 1.5 and wsz.y > 1.5:
+				wall_boxes.append([wpos, wsz / 2.0])
 	if cm != null:
 		cam = node as Camera3D
 		cam.current = true
@@ -317,6 +326,63 @@ func _refresh_hud() -> void:
 		(h["label"] as Label).text = text
 	hud_msg.text = "YOU WIN!" if state == "win" else ("GAME OVER" if state == "lose" else "")
 
+func _blocked(p: Vector3, infl: float) -> bool:
+	for w in wall_boxes:
+		var c: Vector3 = w[0]
+		var h: Vector3 = w[1]
+		if absf(p.x - c.x) <= h.x + infl and absf(p.z - c.z) <= h.z + infl:
+			return true
+	return false
+
+func _line_clear(a: Vector3, b: Vector3) -> bool:
+	var steps := int(a.distance_to(b) / 0.4) + 1
+	for i in range(steps + 1):
+		if _blocked(a.lerp(b, float(i) / float(steps)), 0.7):
+			return false
+	return true
+
+# grid BFS (0.5 unit cells) around inflated wall boxes; returns world waypoints (may be empty)
+func _bfs(from: Vector3, to: Vector3) -> Array:
+	var mn := Vector2(1e9, 1e9)
+	var mx := Vector2(-1e9, -1e9)
+	for w in wall_boxes:
+		var c: Vector3 = w[0]
+		var h: Vector3 = w[1]
+		mn = Vector2(minf(mn.x, c.x - h.x), minf(mn.y, c.z - h.z))
+		mx = Vector2(maxf(mx.x, c.x + h.x), maxf(mx.y, c.z + h.z))
+	var cs := 0.5
+	var s := Vector2i(int(floor((from.x - mn.x) / cs)), int(floor((from.z - mn.y) / cs)))
+	var g := Vector2i(int(floor((to.x - mn.x) / cs)), int(floor((to.z - mn.y) / cs)))
+	var w_n := int(ceil((mx.x - mn.x) / cs))
+	var h_n := int(ceil((mx.y - mn.y) / cs))
+	var prev := {s: s}
+	var queue: Array = [s]
+	var qi := 0
+	var found := false
+	while qi < queue.size():
+		var cur: Vector2i = queue[qi]
+		qi += 1
+		if cur == g:
+			found = true
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx: Vector2i = cur + d
+			if nx.x < 0 or nx.y < 0 or nx.x >= w_n or nx.y >= h_n or prev.has(nx):
+				continue
+			var wp := Vector3(mn.x + (nx.x + 0.5) * cs, 1.0, mn.y + (nx.y + 0.5) * cs)
+			if nx != g and _blocked(wp, 0.7):
+				continue
+			prev[nx] = cur
+			queue.append(nx)
+	if not found:
+		return []
+	var out: Array = []
+	var k: Vector2i = g
+	while k != s:
+		out.push_front(Vector3(mn.x + (k.x + 0.5) * cs, 1.0, mn.y + (k.y + 0.5) * cs))
+		k = prev[k]
+	return out
+
 func _autopilot() -> void:
 	var best := 1e9
 	var target := player.position
@@ -335,6 +401,33 @@ func _autopilot() -> void:
 					tb = dt
 					target = (t["node"] as Node3D).position
 		best = tb
+	var routed := false
+	if wall_boxes.size() >= 16 and weapon.is_empty() and enemies.is_empty():
+		if ai_target < 0 or ai_target >= collects.size() or not collects[ai_target]["alive"]:
+			ai_target = -1
+			var bd := 1e9
+			for i in range(collects.size()):
+				if collects[i]["alive"]:
+					var dd := player.position.distance_to((collects[i]["node"] as Node3D).position)
+					if dd < bd:
+						bd = dd
+						ai_target = i
+			ai_path = []
+		if ai_target >= 0:
+			target = (collects[ai_target]["node"] as Node3D).position
+			if not _line_clear(player.position, target):
+				if ai_path.is_empty() or frames - ai_path_frame > 90:
+					ai_path = _bfs(player.position, target)
+					ai_path_frame = frames
+				while ai_path.size() > 1 and player.position.distance_to(ai_path[0]) < 0.9:
+					ai_path.pop_front()
+				var far := 0
+				for i in range(mini(ai_path.size(), 12)):
+					if _line_clear(player.position, ai_path[i]):
+						far = i
+				if not ai_path.is_empty():
+					target = ai_path[far]
+					routed = true
 	var dir := target - player.position
 	dir.y = 0.0
 	if not weapon.is_empty() and best < float(weapon["range"]) * 0.5:
@@ -344,7 +437,7 @@ func _autopilot() -> void:
 		ai_last_score = score
 		ai_progress_frame = frames
 	var stuck := frames - ai_progress_frame > 240
-	if stuck:
+	if stuck and not routed:
 		dir = dir.rotated(Vector3.UP, sin(float(frames) / 45.0) * 1.1)
 	for en in enemies:
 		var off: Vector3 = player.position - (en["node"] as Node3D).position
@@ -352,7 +445,7 @@ func _autopilot() -> void:
 		var dist := off.length()
 		if dist < 6.0 and dist > 0.01:
 			dir += off.normalized() * (6.0 - dist) * 0.6
-	for s in (solids if kill_y < -1e8 else []):
+	for s in (solids if (kill_y < -1e8 and wall_boxes.size() < 16) else []):
 		var off2: Vector3 = player.position - (s as Node3D).position
 		off2.y = 0.0
 		var d2 := off2.length()
