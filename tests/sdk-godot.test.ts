@@ -140,3 +140,17 @@ test("SDK vehicle: godot emulated, unity/unreal emulated, autotest passes on rea
   const r = await runSdkAutotest(dir);
   assert.equal(r.passed, true, r.run.stdout + r.run.stderr);
 });
+
+test("SDK maze sample: validates everywhere, planner picks maze, autopilot path-finds to win on real Godot", async (t) => {
+  const { mazeSample } = await import("@sina/engine");
+  assert.equal(planSceneFromPrompt("a maze game with 3 gems").intent.genre, "maze");
+  assert.equal(planSceneFromPrompt("بازی هزارتو").intent.genre, "maze");
+  const scene = mazeSample();
+  assert.deepEqual(scene, mazeSample(), "seeded maze is deterministic");
+  for (const be of ["godot", "unity", "unreal"] as const) assert.equal(validateScene(scene, be).filter((d) => d.severity === "error").length, 0, be);
+  if (!detectGodotBinary()) return t.skip("no Godot binary");
+  const dir = await mkdtemp(join(tmpdir(), "sina-sdk-maze-"));
+  await writeSdkGodotProject(scene, dir);
+  const r = await runSdkAutotest(dir);
+  assert.equal(r.passed, true, r.run.stdout);
+});
