@@ -1,39 +1,30 @@
 # SINA 3D Engine — Current Scope
 
-## A. What this codebase can do today
+## Implemented
 
-- Create, retrieve, update, and delete in-memory projects, including settings, renderer, and target platform. Covered by `supports project, scene, and entity update and delete operations` and the example.
-- Create multiple scenes per project with settings and environment; inspect scenes and their entities. Covered by `creates, saves, reloads, inspects, and validates a complete project` and the example.
-- Add, retrieve, update, and remove entities scoped to their project and scene, including transforms, components, and JSON properties. Covered by `supports project, scene, and entity update and delete operations`, `rejects invalid project, scene, entity references and key reuse`, and the example.
-- Save a project as a JSON-compatible snapshot and load it into a fresh in-memory engine; reject corrupt project/scene/entity relationships without partial loading. Covered by `creates, saves, reloads, inspects, and validates a complete project` and `rejects malformed project data without partially loading it`.
-- Dispatch validated engine operations through the Orchestrator, returning execution IDs, operation states, and traces. Covered by `creates, saves, reloads, inspects, and validates a complete project` and the example.
-- Cache idempotency results within the current Orchestrator process. Retrying the same key and request returns the prior result; a different request with the same key conflicts. Covered by `creates, saves, reloads, inspects, and validates a complete project` and `rejects invalid project, scene, entity references and key reuse`.
-- Validate the project graph and return an explicitly non-rendering in-memory runtime result. Covered by `creates, saves, reloads, inspects, and validates a complete project` and the example.
-- Report `supports.persistentIdempotency: false` from the memory adapter. Covered by `memory adapter reports that idempotency is not persistent`.
-- Canonicalize supported JSON values and reject NaN, Infinity, invalid Date, sparse arrays, getters, symbol keys, circular references, and an own `__proto__` key. Covered by the eight tests named `canonicalJSON ...` in `tests/kernel.test.ts`.
-- Replay a Result using shallow-copy semantics, preserving result payload/error references and prior metadata while marking replay metadata. Covered by the three tests named `replayResult ...` in `tests/kernel.test.ts`.
-- Advance process-local operation sequences and reject stale fencing tokens. Covered by the two tests named `bumpOperationSequence ...` in `tests/kernel.test.ts`.
-- Persist task payloads, task status, attempts, lease ownership, lease expiry, and fencing tokens in SQLite. Reopen the database without losing task/lease state. Covered by `SQLite task state persists payload, lease, and completion across reopen`.
-- Claim pending or expired tasks with monotonically increasing persisted fencing tokens; prevent a second active claim, reject stale/expired worker leases, renew/release leases, and complete tasks. Covered by the four tests in `tests/task-state-store.test.ts`.
+- TypeScript/npm-workspaces monorepo with engine-neutral contracts, shared SDK, authoring package, adapters, and a unified root entry point.
+- Create, retrieve, update, and delete projects, scenes, and entities through typed operations; scenes and entities are scoped by explicit project/scene IDs.
+- Save portable JSON project snapshots and load them into a fresh in-memory engine, validating the project/scene/entity graph before loading.
+- Dispatch operations through the Orchestrator with execution IDs, operation states, traces, request validation, and process-local idempotency.
+- SQLite task-state persistence with leases and monotonically increasing fencing tokens; transactional outbox enqueue, ordered delivery, idempotent acknowledgements, and expired-lease recovery.
+- The in-memory adapter explicitly reports non-rendering behavior and lack of persistent idempotency. SQLite task/outbox primitives do not claim end-to-end Orchestrator recovery.
+- One `SceneDef` format and `SceneBuilder` for all three target engines.
+- Capability manifests for Godot, Unity, and Unreal with `native`, `emulated`, and `unsupported` status. Validation reports structural issues and rejects unsupported capabilities instead of silently discarding them.
+- Agent tool schemas generated from the SDK operation table, plus deterministic English/Persian prompt planning and an optional validated LLM planning path.
+- Godot 4.8 project generation (minimum supported version 4.7), real headless execution, and SDK gameplay autotests when Godot is installed.
+- Unity 6 LTS C# and Unreal 5.x C++ project code generation from the same SDK scene model.
+- Reference samples include arena, platformer, runner, rally, shooter, and maze; the SDK also provides bilingual prompt planning, validated LLM output with fallback, and optional SFX composition.
+- Legacy snapshot export adapters remain alongside SDK code generation; their `runProject` methods do not pretend to execute Unity or Unreal.
+- Cross-backend validation and root-entrypoint tests that generate all three outputs from one scene.
 
-- Complete a task and enqueue its outbox messages in one SQLite transaction; reject stale leases and duplicate message IDs with no partial writes; deliver with fenced leases in per-task order; acknowledge idempotently; recover expired task and delivery leases after a simulated crash. Covered by the six tests in `tests/outbox.test.ts`.
+## Limitations
 
-The runnable end-to-end example is `examples/basic-workflow.ts`; run it with `npm run example`.
+- Unity and Unreal are code-generation targets only: SINA does not compile or run generated projects in their editors. Generated source tests do not prove runtime parity.
+- Godot runtime/autotest and screenshot checks require a local Godot binary and, for screenshots, `xvfb-run`. Skipped checks are not evidence of a real-engine pass.
+- Capability parity is incomplete. Some features are emulated differently per backend and others, including skeletal animation, are explicitly unsupported.
+- This repository does not provide a production MCP/API service or a complete asset-ingestion and provenance pipeline.
+- No finalized repository `LICENSE` file is present. Review licenses for SINA, engine products, dependencies, assets, and generated-project use separately.
 
-## B. What this codebase cannot do today
+## Verification
 
-- Render 3D, simulate game physics, or produce playable game output.
-- Integrate with Godot, Unity, or Unreal. **Godot integration does not exist yet.**
-- Provide an MCP server, remote API, AI agent, or model-provider integration.
-- Persist project snapshots to disk or a database; snapshots are returned as data for callers to store.
-- Persist idempotency records across process restarts. The memory adapter explicitly reports this as unsupported.
-- Recover incomplete Orchestrator operations after a crash. There is no `recover()` implementation.
-- Integrate the SQLite task store with the Orchestrator's in-process idempotency cache; therefore the engine adapter still reports `persistentIdempotency: false`.
-- Wire the outbox into the Orchestrator execution lifecycle (the outbox exists as a store-level primitive only).
-- Persist the standalone `bumpOperationSequence` utility; its map is process-local and resets on restart. Task-store fencing tokens are persisted separately in SQLite.
-- Claim exactly-once execution, production readiness, or the complete architecture contract.
-- Run the separate historical `test:arch` / `@sina/architecture-test` verification: these scripts/packages are not in this workspace. The earlier attempts also could not invoke pnpm because it was not installed at that time. The current workspace verification commands are `pnpm build`, `pnpm test`, and `pnpm example`.
-
-## C. Phase 2 plan
-
-The kernel utilities `canonicalJSON`, `replayResult`, and `bumpOperationSequence` are implemented and tested. A SQLite-backed `SqliteTaskStateStore` now persists task state and implements claim/renew/release/complete with lease ownership and fencing tokens. Next: add a durable outbox, transactional acknowledgement and pending-ack recovery; then implement Orchestrator restart recovery and crash/concurrency tests; then harden InMemoryAdapter against the shared contract. Godot and MCP remain out of scope until these reliability foundations are complete.
+Run `npm ci` and `npm test`. Unity and Unreal editor verification must be performed separately in their respective installed editors.
