@@ -20,6 +20,10 @@ import { InMemoryEngineAdapter } from "@sina/adapter-memory";
 import { Orchestrator } from "@sina/orchestrator";
 
 export * from "@sina/contracts";
+export * from "@sina/engine";
+export * from "@sina/adapter-godot";
+export * from "@sina/adapter-engine-export";
+export * from "@sina/authoring";
 
 export class Engine {
   readonly orchestrator: Orchestrator;
